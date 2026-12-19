@@ -2,6 +2,7 @@ import browser from 'webextension-polyfill';
 import type { MediaBlob } from '../shared/types';
 import { RingBuffer } from './ringBuffer';
 import { encodeWav } from './wav';
+import { ChunkClock } from './chunkClock';
 
 const RING_SECONDS = 30;
 const WORKLET_NAME = 'km-tap';
@@ -30,7 +31,7 @@ registerProcessor('${WORKLET_NAME}', KotobaTap);`;
 export class AudioRecorder {
   private tap: AudioNode | null = null;
   private disposed = false;
-  private lastTime = NaN;
+  private readonly clock = new ChunkClock();
   private path: 'worklet' | 'scriptprocessor' | 'none' = 'none';
 
   private constructor(
@@ -49,6 +50,7 @@ export class AudioRecorder {
       if (!ctx || ctx.state === 'closed' || !src) {
         const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         ctx = created = new Ctor();
+        src = undefined;
       }
       if (ctx.state !== 'running') {
         await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
@@ -70,7 +72,8 @@ export class AudioRecorder {
       return rec;
     } catch (err) {
       log('audio capture unavailable:', err);
-      created?.close().catch(() => {});
+      // Never close a context that owns the element's source node: that would silence playback for good.
+      if (created && !(video as Tapped).__kmSrc) created.close().catch(() => {});
       return null;
     }
   }
@@ -96,10 +99,9 @@ export class AudioRecorder {
   }
 
   private push(mono: Float32Array): void {
-    const t = this.video.currentTime;
-    if (this.video.paused || t === this.lastTime) return;
-    this.lastTime = t;
-    this.ring.write(mono, t);
+    const v = this.video;
+    if (v.paused || v.ended || v.seeking) return;
+    this.ring.write(mono, this.clock.next(mono.length, this.ctx.sampleRate, v.currentTime));
   }
 
   private async installTap(): Promise<void> {
