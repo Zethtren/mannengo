@@ -21,7 +21,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["youtube-main-world.js", "audio-worklet.js"],
+      "resources": ["youtube-main-world.js", "audio-worklet.js", "theme.css", "popup.css"],
       "matches": [
         "*://*.youtube.com/*", "*://*.netflix.com/*", "*://*.disneyplus.com/*",
         "*://*.max.com/*", "*://*.hbomax.com/*", "*://*.crunchyroll.com/*"

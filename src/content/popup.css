@@ -1,0 +1,94 @@
+/* Kotoba Mine overlay + lookup popup. Lives inside a shadow root; tokens come from theme.css (:host). */
+:host { all: initial; }
+
+/* --- Subtitle overlay --- */
+.km-overlay {
+  position: absolute; left: 50%; bottom: var(--km-sub-bottom, 10%);
+  transform: translateX(-50%); max-width: 90%;
+  pointer-events: auto; user-select: text; -webkit-user-select: text; cursor: text;
+  padding: 0.15em 0.5em; border-radius: 8px;
+  background: color-mix(in srgb, var(--ctp-crust) 80%, transparent);
+  color: var(--ctp-text);
+  font: 500 var(--km-sub-size, 32px)/1.35 "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+  text-align: center; white-space: pre-line;
+  text-shadow: 0 1px 2px var(--ctp-crust);
+}
+.km-overlay[hidden] { display: none; }
+.km-overlay ::selection { background: var(--ctp-surface1); color: var(--ctp-text); }
+
+/* --- Popup --- */
+.km-popup {
+  position: absolute; pointer-events: auto; box-sizing: border-box;
+  width: min(420px, 100%); max-height: min(60vh, 480px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--ctp-base); color: var(--ctp-text);
+  border: 1px solid var(--ctp-surface1);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ctp-crust) 70%, transparent);
+  font: 14px/1.45 -apple-system, "Hiragino Sans", system-ui, sans-serif;
+  user-select: text; -webkit-user-select: text; cursor: auto;
+}
+.km-entry + .km-entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ctp-surface0); }
+
+.km-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.km-headword { font-size: 26px; line-height: 1.2; font-weight: 600; margin-right: auto; }
+.km-headword rt { font-size: 0.45em; color: var(--ctp-subtext0); font-weight: 400; }
+
+.km-badge {
+  font-size: 12px; padding: 1px 8px; border-radius: 999px;
+  color: var(--ctp-crust); background: var(--ctp-yellow);
+}
+.km-badge[hidden] { display: none; }
+
+.km-add {
+  font: 600 13px/1 -apple-system, system-ui, sans-serif; cursor: pointer;
+  padding: 6px 10px; border-radius: 6px; border: 1px solid var(--ctp-mauve);
+  background: var(--ctp-mauve); color: var(--ctp-crust);
+}
+.km-add:hover:not(:disabled) { filter: brightness(1.08); }
+.km-add:focus-visible { outline: 2px solid var(--ctp-teal); outline-offset: 2px; }
+.km-add-adding { background: var(--ctp-surface1); border-color: var(--ctp-surface1); color: var(--ctp-text); cursor: progress; }
+.km-add-done { background: var(--ctp-green); border-color: var(--ctp-green); color: var(--ctp-crust); cursor: default; }
+.km-add-error { background: transparent; border-color: var(--ctp-red); color: var(--ctp-red); }
+
+.km-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.km-tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--ctp-surface0); color: var(--ctp-subtext0); }
+.km-tag-common { color: var(--ctp-green); }
+
+.km-pitch { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.km-pitch-item { display: inline-flex; align-items: center; gap: 4px; --pitch-color: var(--ctp-overlay0); }
+.km-pitch-heiban { --pitch-color: var(--pitch-heiban); }
+.km-pitch-atamadaka { --pitch-color: var(--pitch-atamadaka); }
+.km-pitch-nakadaka { --pitch-color: var(--pitch-nakadaka); }
+.km-pitch-odaka { --pitch-color: var(--pitch-odaka); }
+.km-pitch-graph { height: 1.4em; width: auto; overflow: visible; }
+.km-pitch-line { fill: none; stroke: var(--pitch-color); stroke-width: 5; }
+.km-pitch-tail { stroke-dasharray: 8 6; }
+.km-pitch-dot { fill: var(--pitch-color); stroke: var(--pitch-color); stroke-width: 5; }
+.km-pitch-downstep { fill: var(--ctp-base); }
+.km-pitch-particle { fill: var(--ctp-base); stroke: var(--pitch-color); stroke-width: 5; }
+.km-pitch-num { font-size: 12px; color: var(--pitch-color); }
+
+.km-section { margin-top: 8px; }
+.km-section-title {
+  margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--ctp-mauve);
+}
+.km-senses { margin: 0; padding-left: 1.4em; }
+.km-sense { margin: 2px 0; }
+.km-sense::marker { color: var(--ctp-overlay0); }
+.km-pos, .km-misc {
+  display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 4px;
+  font-size: 11px; line-height: 1.5; vertical-align: 1px;
+}
+.km-pos { background: var(--ctp-surface0); color: var(--ctp-blue); }
+.km-misc { background: var(--ctp-surface0); color: var(--ctp-subtext0); }
+
+.km-error {
+  margin-top: 8px; padding: 6px 8px; border-radius: 6px;
+  background: color-mix(in srgb, var(--ctp-red) 14%, var(--ctp-base));
+  border: 1px solid var(--ctp-red); color: var(--ctp-text);
+}
+.km-error[hidden] { display: none; }
+.km-error p { margin: 0; }
+.km-error-message { color: var(--ctp-red); font-weight: 600; }
+.km-error-fix { margin-top: 4px !important; color: var(--ctp-subtext0); font-size: 12px; white-space: pre-wrap; user-select: all; }
