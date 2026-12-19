@@ -46,7 +46,7 @@ export async function initOptions(root: HTMLElement): Promise<void> {
         const decks = await send('anki.decks', {});
         deck.replaceChildren(el('option', { value: '' }, 'Choose a deck…'));
         for (const d of decks) deck.append(el('option', { value: d }, d));
-        deck.value = s.deck && decks.includes(s.deck) ? s.deck : '';
+        deck.value = savedDeck && decks.includes(savedDeck) ? savedDeck : '';
         return;
       }
       pill.className = 'pill bad'; pill.firstChild!.textContent = st.error ?? 'Not connected';
@@ -56,7 +56,8 @@ export async function initOptions(root: HTMLElement): Promise<void> {
       fixText.textContent = ' ' + msg(e);
     }
   }
-  onChange(deck, () => { if (deck.value) void saveSettings({ deck: deck.value }); });
+  let savedDeck = s.deck;
+  onChange(deck, () => { if (deck.value) { savedDeck = deck.value; void saveSettings({ deck: deck.value }); } });
   refresh.addEventListener('click', () => void refreshAnki());
   section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh);
 

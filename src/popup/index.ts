@@ -1,6 +1,6 @@
 import browser from 'webextension-polyfill';
 import { send } from '../shared/messaging';
-import { readCrunchyrollState, writeCrunchyrollState, type CrunchyrollState } from './crunchyrollState';
+import { crunchyrollKey, stateChangeAreaName, readCrunchyrollState, writeCrunchyrollState, type CrunchyrollState } from './crunchyrollState';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -29,29 +29,38 @@ function settingsLink(): HTMLElement {
 function crunchyrollView(tabId: number, initial: CrunchyrollState | undefined): HTMLElement {
   let state: CrunchyrollState = initial ?? { files: [], selectedIndex: 0, offset: 0, status: 'loading' };
   const box = el('div', { class: 'cr' });
-  const save = (patch: Partial<CrunchyrollState>) => { state = { ...state, ...patch }; void writeCrunchyrollState(tabId, state); render(); };
+  // Re-read the stored state before merging so we never clobber what the content script wrote meanwhile.
+  const save = async (patch: Partial<CrunchyrollState>) => {
+    state = { ...((await readCrunchyrollState(tabId)) ?? state), ...patch };
+    await writeCrunchyrollState(tabId, state);
+    render();
+  };
+  const query = el('input', { id: 'search-query', type: 'search', placeholder: 'Search Jimaku…' });
+  const go = el('button', { id: 'search-go', type: 'button' }, 'Search');
+  const run = async () => {
+    if (!state.media) { await save({ status: 'error', error: 'Media not detected yet; reload the page.' }); return; }
+    try {
+      const files = await send('jimaku.search', { media: state.media, query: query.value.trim() || undefined });
+      await save({ files, selectedIndex: 0, status: files.length ? 'ready' : 'none', error: undefined });
+    } catch (e) { await save({ status: 'error', error: msg(e) }); }
+  };
+  go.addEventListener('click', () => void run());
+  query.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') void run(); });
+  const key = crunchyrollKey(tabId);
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === stateChangeAreaName() && changes[key]) { state = changes[key].newValue as CrunchyrollState; render(); }
+  });
   function render() {
     const current = state.files[state.selectedIndex];
     const sel = el('select', { id: 'file-select' });
     state.files.forEach((f, i) => sel.append(el('option', { value: String(i) }, f.name)));
     sel.value = String(state.selectedIndex);
-    sel.addEventListener('change', () => save({ selectedIndex: Number(sel.value) }));
+    sel.addEventListener('change', () => void save({ selectedIndex: Number(sel.value) }));
     const status = state.status === 'ready' ? current?.name ?? ''
       : state.status === 'loading' ? 'Loading subtitles…'
       : state.status === 'none' ? 'No Jimaku subtitles found'
       : `Error: ${state.error ?? 'unknown'}`;
-    const query = el('input', { id: 'search-query', type: 'search', placeholder: 'Search Jimaku…' });
-    const go = el('button', { id: 'search-go', type: 'button' }, 'Search');
-    const run = async () => {
-      if (!state.media) { save({ status: 'error', error: 'Media not detected yet; reload the page.' }); return; }
-      try {
-        const files = await send('jimaku.search', { media: state.media, query: query.value.trim() || undefined });
-        save({ files, selectedIndex: 0, status: files.length ? 'ready' : 'none', error: undefined });
-      } catch (e) { save({ status: 'error', error: msg(e) }); }
-    };
-    go.addEventListener('click', () => void run());
-    query.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') void run(); });
-    const step = (d: number) => save({ offset: Math.round((state.offset + d) * 10) / 10 });
+    const step = (d: number) => void save({ offset: Math.round((state.offset + d) * 10) / 10 });
     const minus = el('button', { id: 'offset-minus', type: 'button' }, '−0.5 s');
     const plus = el('button', { id: 'offset-plus', type: 'button' }, '+0.5 s');
     minus.addEventListener('click', () => step(-0.5));
