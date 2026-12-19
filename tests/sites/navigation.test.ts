@@ -176,6 +176,29 @@ describe('startSite (content wiring)', () => {
     expect((late[0][1] as { context: Cue[] }).context.map((c) => c.text)).toEqual(['あ']);
   });
 
+  it('DOM sites: teardown while mine is in flight still sends one completion with the captured context', async () => {
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });
+    const adapter = { ...fakeAdapter([{ start: 4, end: 6, text: '猫だ' }, { start: 7, end: 8, text: 'あ' }]) };
+    const attach = adapter.attach;
+    adapter.attach = (v, s) => ({ ...attach(v, s), contextComplete: false });
+    ctrl = startSite(adapter, { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
+    await ctrl.ready;
+    const entry = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [], common: true };
+    let resolveMine!: (v: unknown) => void;
+    send.mockReset();
+    send.mockImplementation(((type: string) => (type === 'mine' ? new Promise((r) => { resolveMine = r; }) : Promise.resolve(0))) as never);
+    const handlers = ctrl.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 1, 1), cue: ctrl.store.at(5)! })!;
+    const adding = handlers.onAdd(entry, '猫');
+    await wait(0);
+    ctrl.dispose(); ctrl = null;
+    resolveMine({ noteId: 8 });
+    await adding;
+    const late = send.mock.calls.filter((c) => c[0] === 'mine.context');
+    expect(late).toHaveLength(1);
+    expect(late[0][1]).toMatchObject({ noteId: 8, context: [{ start: 7, end: 8, text: 'あ' }], req: { contextComplete: true } });
+  });
+
   it('passes the other entries of the clicked result as alternatives', async () => {
     const video = document.querySelector('video')!;
     Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });
@@ -265,7 +288,7 @@ describe('startSite YouTube audio follow-up', () => {
   let ctrl: Awaited<ReturnType<typeof startSite>> | null = null;
   let buffered = 0;
   const clip = vi.fn((f: number, t: number, clamp = false) =>
-    (clamp || buffered >= t ? { base64: `${f.toFixed(2)}-${Math.min(t, buffered).toFixed(2)}`, mime: 'audio/wav' as const } : undefined));
+    (buffered > 0 && (clamp || buffered >= t) ? { base64: `${f.toFixed(2)}-${Math.min(t, buffered).toFixed(2)}`, mime: 'audio/wav' as const } : undefined));
   const rec = { clip, get bufferedEnd() { return buffered; }, dispose() {} };
   let video: HTMLVideoElement;
   const cues: Cue[] = [
@@ -325,6 +348,27 @@ describe('startSite YouTube audio follow-up', () => {
     expect(m.audio.base64).toBe('3.75-6.25');
     expect(m.contextAudio.base64).toBe('1.00-12.00');
     expect(sent('mine.context')).toHaveLength(0);
+  });
+
+  it('same-video navigation while mine is in flight completes at once with pre-cut audio, no watcher', async () => {
+    let resolveMine!: (v: unknown) => void;
+    send.mockImplementation(((type: string) => (type === 'mine' ? new Promise((r) => { resolveMine = r; }) : Promise.resolve(0))) as never);
+    const h = ctrl!.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 1, 1), cue: ctrl!.store.at(5)! })!;
+    const adding = h.onAdd(entry, '猫');
+    await wait(0);
+    history.pushState({}, '', '/watch/2'); // same <video> element is kept: reattach
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    buffered = 0; // recorder dropped: its ring is gone
+    resolveMine({ noteId: 4 });
+    await adding;
+    let late = sent('mine.context');
+    expect(late).toHaveLength(1);
+    expect(late[0].req).toMatchObject({ audioPending: false, audio: { base64: '3.75-5.00' }, contextAudio: { base64: '1.00-5.00' } });
+    buffered = 30; (video as any).currentTime = 30;
+    video.dispatchEvent(new Event('timeupdate'));
+    ctrl!.store.set(cues);
+    late = sent('mine.context');
+    expect(late).toHaveLength(1);
   });
 
   it('flushes with whatever is buffered on navigation', async () => {

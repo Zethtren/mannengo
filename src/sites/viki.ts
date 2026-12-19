@@ -53,7 +53,8 @@ export function parseVikiTitle(raw: string | null | undefined): Found | null {
     .replace(/\s+online.*$/i, '')
     .trim();
   if (!t || /^(Rakuten\s+)?Viki$/i.test(t)) return null;
-  const m = t.match(/^(.+?)\s*[-–|:]?\s*(?:Episode|Ep\.?|E)\s*(\d+)(?:\s*[-–:|]\s*(.+))?$/i);
+  // The episode token must follow whitespace or a separator: "Prime 2" is a title, not "Prim" E2.
+  const m = t.match(/^(.+?)(?:\s*[-–|:]\s*|\s+)(?:Episode|Ep\.?|E)\s*(\d+)(?:\s*[-–:|]\s*(.+))?$/i);
   if (!m) return { showTitle: t };
   const out: Found = { showTitle: m[1].trim(), episodeNumber: Number(m[2]) };
   if (m[3]?.trim()) out.episodeTitle = m[3].trim();

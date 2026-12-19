@@ -34,6 +34,9 @@ describe('viki mediaInfo', () => {
       .toEqual({ showTitle: 'Hotel del Luna', episodeNumber: 5, episodeTitle: 'The Moon' });
     expect(parseVikiTitle('Some Movie | Rakuten Viki')).toEqual({ showTitle: 'Some Movie' });
     expect(parseVikiTitle('Rakuten Viki')).toBeNull();
+    expect(parseVikiTitle('Prime 2 | Rakuten Viki')).toEqual({ showTitle: 'Prime 2' });
+    expect(parseVikiTitle('Prime E2 | Rakuten Viki')).toEqual({ showTitle: 'Prime', episodeNumber: 2 });
+    expect(parseVikiTitle('Prime:Ep.4')).toEqual({ showTitle: 'Prime', episodeNumber: 4 });
     expect(parseVikiMedia(parse('<title>Rakuten Viki</title>'), URL_)).toBeNull();
   });
 

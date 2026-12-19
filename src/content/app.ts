@@ -4,7 +4,7 @@ import { AudioRecorder } from '../media/audioRecorder';
 import { captureFrame } from '../media/screenshot';
 import { send } from '../shared/messaging';
 import { DEFAULT_SETTINGS, loadSettings as loadStoredSettings, onSettingsChanged, type Settings } from '../shared/settings';
-import type { Cue, DictEntry, LookupResult, MediaInfo, MineRequest } from '../shared/types';
+import type { Cue, DictEntry, LookupResult, MediaBlob, MediaInfo, MineRequest } from '../shared/types';
 import { pickAdapter, watchNavigation, type Attachment, type NavigationReason, type SiteAdapter } from '../sites/adapter';
 import { broadcastNavigation, onTopNavigation, requestTopMediaInfo, serveMediaInfo } from '../sites/frames';
 import { injectYoutubeMainWorld } from '../sites/youtube';
@@ -72,6 +72,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   let media: MediaInfo | null = adapter.mediaInfo(doc);
   let session: Session | null = null;
   let disposed = false;
+  let cueGen = 0; // bumps whenever the cues (and recorder) of the current episode go away
   let pausedByUs = false;
   let recorder: AudioRecorder | null = null;
   let recorderPending = false;
@@ -146,13 +147,15 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     rec: AudioRecorder;
     audio?: [number, number];   // media-time range still missing for the sentence clip
     context?: [number, number]; // ... and for the context clip
+    /** Clamped clips cut at Add time: fallback when the recorder is gone by completion time. */
+    precut?: { audio?: MediaBlob; context?: MediaBlob };
   }
 
   /** Final 'mine.context' message; pending clips are cut from whatever is buffered now. */
   const sendCompletion = (noteId: number, req: MineRequest, plan: AudioPlan | null) => {
     const final: MineRequest = { ...req, contextComplete: true, audioPending: false };
-    if (plan?.audio) { const a = plan.rec.clip(...plan.audio, true); if (a) final.audio = a; }
-    if (plan?.context) { const c = plan.rec.clip(...plan.context, true); if (c) final.contextAudio = c; }
+    if (plan?.audio) { const a = plan.rec.clip(...plan.audio, true) ?? plan.precut?.audio; if (a) final.audio = a; }
+    if (plan?.context) { const c = plan.rec.clip(...plan.context, true) ?? plan.precut?.context; if (c) final.contextAudio = c; }
     // The sentence clip already went out with 'mine'; only resend it if the AI needs it as fallback.
     if (plan && !plan.audio && final.contextAudio) delete final.audio;
     send('mine.context', { noteId, context: final.context, req: final })
@@ -232,14 +235,24 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
         if (isPast(ctxRange)) req.contextAudio = rec.clip(...ctxRange, true); else p.context = ctxRange;
         if (!req.audio) delete req.audio;
         if (!req.contextAudio) delete req.contextAudio;
-        if (p.audio || p.context) { plan = p; req.audioPending = true; }
+        if (p.audio || p.context) {
+          // Cut what is buffered now, before awaiting 'mine': a navigation meanwhile drops the recorder.
+          p.precut = {
+            ...(p.audio ? { audio: rec.clip(...p.audio, true) } : {}),
+            ...(p.context ? { context: rec.clip(...p.context, true) } : {}),
+          };
+          plan = p;
+          req.audioPending = true;
+        }
       }
     }
+    const gen = cueGen;
     const { noteId } = await send('mine', req);
-    if ((!req.contextComplete || plan) && session === s && !disposed) {
-      watchFollowUp(noteId, req, s.video, plan);
-    } else if (plan) {
-      sendCompletion(noteId, req, plan); // session went away while adding: complete with what we have
+    if (!req.contextComplete || plan) {
+      if (gen === cueGen && session === s && !disposed) watchFollowUp(noteId, req, s.video, plan);
+      // Episode / video changed or torn down while adding: the follow-ups were already flushed and
+      // the store now belongs to something else. Complete now with what was captured at Add time.
+      else sendCompletion(noteId, req, plan);
     }
   };
 
@@ -321,6 +334,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   };
 
   const resetCues = () => {
+    cueGen++;
     flushFollowUps(); // send what we have before the cues (and the recorder) go away
     store.clear();
     store.offset = 0;
