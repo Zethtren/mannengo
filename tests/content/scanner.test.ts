@@ -95,6 +95,30 @@ describe('Scanner', () => {
     expect(sendMessage).toHaveBeenCalledWith({ type: 'lookup', payload: { text: '好き' } });
   });
 
+  it('legacy fallback ignores page selections outside the overlay and collapsed selections', async () => {
+    const { overlay } = setup();
+    overlay.show({ start: 0, end: 1, text: '猫が好きです' });
+    const outside = document.createElement('p');
+    outside.textContent = '関係ない文章';
+    document.body.appendChild(outside);
+    const fake = (o: Partial<Selection>) => vi.spyOn(document, 'getSelection').mockReturnValue({ rangeCount: 1, isCollapsed: false, toString: () => '関係ない', getRangeAt: () => document.createRange(), ...o } as unknown as Selection);
+    new Scanner(overlay, { modifier: 'Shift', onHit: vi.fn() });
+    let spy = fake({ anchorNode: outside.firstChild });
+    overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    spy.mockRestore();
+    spy = fake({ anchorNode: firstText(overlay.element), isCollapsed: true, toString: () => '' });
+    overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    spy.mockRestore();
+    await wait(10);
+    expect(sendMessage).not.toHaveBeenCalled();
+    spy = fake({ anchorNode: firstText(overlay.element), toString: () => '好き' });
+    overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    spy.mockRestore();
+    await wait(10);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'lookup', payload: { text: '好き' } });
+    outside.remove();
+  });
+
   it('reset() lets a re-hover of the same glyph look up again', async () => {
     const hit: LookupResult = { matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [] };
     sendMessage.mockResolvedValue({ ok: true, value: [hit] });

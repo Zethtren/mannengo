@@ -251,9 +251,14 @@ export class Scanner {
 
   private legacySelection(): { text: string; rect(): DOMRect | null } | null {
     const sel = (this.root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? document.getSelection();
-    const text = sel?.toString().trim() ?? '';
+    // Only a real (non-collapsed) selection made in our overlay: a plain click must never look up
+    // whatever page text happens to be selected elsewhere.
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const a = sel.anchorNode;
+    if (!a || !(a === this.root.host || this.el.contains(a))) return null;
+    const text = sel.toString().trim();
     if (!text) return null;
-    return { text, rect: () => (sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null) };
+    return { text, rect: () => (sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null) };
   }
 
   private async lookup(text: string, cue: Cue, rectFor: (results: LookupResult[]) => DOMRect): Promise<void> {
