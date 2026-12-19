@@ -68,9 +68,14 @@ export async function updateFields(
   url: string,
   noteId: number,
   fields: Partial<Record<string, string>>,
-  media?: { picture?: AnkiMedia[] },
+  media?: { picture?: AnkiMedia[]; audio?: AnkiMedia[] },
 ): Promise<void> {
+  // AnkiConnect sets `fields` first, then appends media tags: pass the field as '' to replace.
   await anki(url, 'updateNoteFields', {
-    note: { id: noteId, fields, ...(media?.picture?.length ? { picture: media.picture } : {}) },
+    note: {
+      id: noteId, fields,
+      ...(media?.picture?.length ? { picture: media.picture } : {}),
+      ...(media?.audio?.length ? { audio: media.audio } : {}),
+    },
   });
 }

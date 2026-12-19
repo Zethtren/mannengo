@@ -7,14 +7,12 @@ export interface MineDeps {
   settings(): Promise<Settings>;
   ensureModel(url: string): Promise<void>;
   addMinedNote(url: string, deck: string, fields: Record<string, string>, media: { picture?: AnkiMedia[]; audio?: AnkiMedia[] }, site?: string): Promise<number>;
-  updateFields(url: string, noteId: number, fields: Partial<Record<string, string>>, media?: { picture?: AnkiMedia[] }): Promise<void>;
+  updateFields(url: string, noteId: number, fields: Partial<Record<string, string>>, media?: { picture?: AnkiMedia[]; audio?: AnkiMedia[] }): Promise<void>;
   buildFields(req: MineRequest): Record<string, string>;
   buildMedia(req: MineRequest): { picture?: AnkiMedia[]; audio?: AnkiMedia[] };
   enrich(cfg: AiConfig, req: EnrichRequest): Promise<EnrichResult | null>;
   searchImages(apiKey: string, query: string): Promise<string[]>;
 }
-
-export const CONTEXT_FALLBACK_MS = 60_000;
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -29,38 +27,31 @@ export function cachedOnce(fn: (url: string) => Promise<void>): (url: string) =>
   };
 }
 
-const pending = new Map<number, { req: MineRequest; timer: ReturnType<typeof setTimeout> }>();
-
 export async function mine(req: MineRequest, deps: MineDeps): Promise<MineResult> {
   const s = await deps.settings();
-  if (!s.deck) throw new UserFacingError('Choose a deck first', 'Open Settings → Anki');
+  if (!s.deck) throw new UserFacingError('Choose a deck in Settings', 'Pick the Anki deck new cards go to.', 'open-settings');
   await deps.ensureModel(s.ankiUrl);
   const noteId = await deps.addMinedNote(s.ankiUrl, s.deck, deps.buildFields(req), deps.buildMedia(req), req.media.site);
-  if (req.contextComplete) {
-    void enrichNote(noteId, req, deps);
-  } else {
-    const timer = setTimeout(() => {
-      const p = pending.get(noteId);
-      if (!p) return;
-      pending.delete(noteId);
-      void enrichNote(noteId, p.req, deps);
-    }, CONTEXT_FALLBACK_MS);
-    pending.set(noteId, { req, timer });
-  }
+  // Otherwise the content script sends exactly one 'mine.context' later (it owns the timing).
+  if (req.contextComplete && !req.audioPending) void enrichNote(noteId, req, deps);
   return { noteId };
 }
 
-export async function lateContext(noteId: number, context: Cue[], deps: MineDeps): Promise<void> {
-  const p = pending.get(noteId);
-  if (!p) return;
-  clearTimeout(p.timer);
-  pending.delete(noteId);
-  const req: MineRequest = { ...p.req, context, contextComplete: true };
+/**
+ * Late completion from the content script: final context and, on YouTube, the audio that was
+ * still in the future at Add time. Stateless: everything needed arrives in `final`.
+ */
+export async function lateContext(noteId: number, context: Cue[], final: MineRequest | undefined, deps: MineDeps): Promise<void> {
+  if (!final) { console.warn('[kotoba-mine] mine.context without a request; ignored', noteId); return; }
+  const req: MineRequest = { ...final, context, contextComplete: true, audioPending: false };
   try {
     const s = await deps.settings();
-    await deps.updateFields(s.ankiUrl, noteId, { SentenceContext: deps.buildFields(req).SentenceContext });
+    const fields: Record<string, string> = { SentenceContext: deps.buildFields(req).SentenceContext };
+    const audio = req.audio ? deps.buildMedia(req).audio : undefined;
+    if (audio?.length) fields.Audio = ''; // replace, never append a second clip
+    await deps.updateFields(s.ankiUrl, noteId, fields, audio?.length ? { audio } : undefined);
   } catch (e) {
-    console.warn('kotoba-mine: context update failed', e);
+    console.warn('[kotoba-mine] late context update failed', e);
   }
   await enrichNote(noteId, req, deps);
 }
@@ -75,7 +66,8 @@ export async function enrichNote(noteId: number, req: MineRequest, deps: MineDep
       const after = req.context.filter((c) => c.start > req.cue.start);
       const needJa = entry.definitionsJa.length === 0;
       const r = await deps.enrich(s.ai, {
-        word: entry.headword, reading: entry.reading, entries: [entry],
+        // All entries of the clicked result, chosen one first: senseIndex indexes this flattened list.
+        word: entry.headword, reading: entry.reading, entries: [entry, ...(req.alternatives ?? []).filter((e) => e.id !== entry.id)],
         sentence: req.cue.text, before, after, media: req.media,
         audio: req.contextAudio ?? req.audio, needJaDefinition: needJa,
       });
@@ -95,12 +87,12 @@ export async function enrichNote(noteId: number, req: MineRequest, deps: MineDep
     if (s.imageSearch.enabled && !req.screenshot && q && s.imageSearch.apiKey) {
       const urls = await deps.searchImages(s.imageSearch.apiKey, q);
       if (urls[0]) {
-        await deps.updateFields(s.ankiUrl, noteId, {}, {
+        await deps.updateFields(s.ankiUrl, noteId, { Image: '' }, { // replace, don't append
           picture: [{ filename: `km_${req.timestamp}_img.jpg`, fields: ['Image'], url: urls[0] }],
         });
       }
     }
   } catch (e) {
-    console.warn('kotoba-mine: enrichment failed', e);
+    console.warn('[kotoba-mine] enrichment / image search failed', e);
   }
 }

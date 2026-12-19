@@ -25,11 +25,16 @@ export interface MineRequest {
   cue: Cue; context: Cue[]; contextComplete: boolean;   // false on DOM sites until following cues seen
   media: MediaInfo; timestamp: number;
   screenshot?: MediaBlob; audio?: MediaBlob; contextAudio?: MediaBlob;
+  /** Every entry of the clicked LookupResult except `entry` (AI sees all of them, `entry` first). */
+  alternatives?: DictEntry[];
+  /** Content will send a 'mine.context' follow-up (with audio once buffered); don't enrich yet. */
+  audioPending?: boolean;
 }
 export interface MineResult { noteId: number }
 export type AiProviderId = 'gemini' | 'openai' | 'anthropic' | 'openai-compatible';
 export interface AiConfig { provider: AiProviderId; baseUrl: string; apiKey: string; model: string; audioOverride?: boolean }
 export interface JimakuFile { entryId: number; name: string; url: string; size: number; episode: number | null }
+export type UserFacingAction = 'open-settings';
 export class UserFacingError extends Error {
-  constructor(message: string, public fix?: string) { super(message); this.name = 'UserFacingError'; }
+  constructor(message: string, public fix?: string, public action?: UserFacingAction) { super(message); this.name = 'UserFacingError'; }
 }

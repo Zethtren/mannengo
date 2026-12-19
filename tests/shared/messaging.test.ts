@@ -22,6 +22,14 @@ describe('messaging', () => {
     expect(err).toBeInstanceOf(UserFacingError);
     expect(err.message).toBe('boom');
     expect(err.fix).toBe('do this');
+    expect(err.action).toBeUndefined();
+  });
+
+  it('carries the optional UserFacingError action', async () => {
+    handle({ 'anki.decks': async () => { throw new UserFacingError('Choose a deck in Settings', undefined, 'open-settings'); } });
+    const err = await send('anki.decks', {}).catch((e) => e);
+    expect(err).toBeInstanceOf(UserFacingError);
+    expect(err.action).toBe('open-settings');
   });
 
   it('passes the message sender to handlers (tab.id)', async () => {

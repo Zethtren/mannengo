@@ -43,9 +43,9 @@ handle({
     return countExisting(s.ankiUrl, s.deck, word);
   },
   'mine': (req) => mine(req, deps),
-  'mine.context': ({ noteId, context }) => lateContext(noteId, context, deps),
+  'mine.context': ({ noteId, context, req }) => lateContext(noteId, context, req, deps),
   'jimaku.search': async ({ media, query }) => searchJimaku((await loadSettings()).jimakuKey, media, query),
-  'jimaku.fetch': async ({ file }) => fetchJimakuCues((await loadSettings()).jimakuKey, file, file.episode),
+  'jimaku.fetch': async ({ file, episode }) => fetchJimakuCues((await loadSettings()).jimakuKey, file, file.episode ?? episode ?? null),
   'ai.test': ({ config }) => testConnection(config),
   'settings.open': async () => { await browser.runtime.openOptionsPage(); },
   'tab.id': async (_p, sender) => {

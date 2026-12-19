@@ -6,7 +6,7 @@ export async function send<T extends MessageType>(type: T, payload: MessageMap[T
   const env: Envelope<T> = { type, payload };
   const reply = (await browser.runtime.sendMessage(env)) as Reply<T> | undefined;
   if (!reply) throw new UserFacingError('No response from the extension background.', 'Reload the page or re-enable the extension.');
-  if (!reply.ok) throw new UserFacingError(reply.error, reply.fix);
+  if (!reply.ok) throw new UserFacingError(reply.error, reply.fix, reply.action);
   return reply.value;
 }
 
@@ -22,7 +22,7 @@ export function handle(handlers: Handlers): void {
       (value) => ({ ok: true, value }),
       (e: unknown) =>
         e instanceof UserFacingError
-          ? { ok: false, error: e.message, fix: e.fix }
+          ? { ok: false, error: e.message, fix: e.fix, ...(e.action ? { action: e.action } : {}) }
           : { ok: false, error: e instanceof Error ? e.message : String(e) },
     );
   }) as Parameters<typeof browser.runtime.onMessage.addListener>[0]);

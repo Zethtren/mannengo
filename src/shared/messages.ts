@@ -1,4 +1,4 @@
-import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult } from './types';
+import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult, UserFacingAction } from './types';
 
 export interface MessageMap {
   'lookup':            { req: { text: string };                    res: LookupResult[] };
@@ -6,13 +6,15 @@ export interface MessageMap {
   'anki.decks':        { req: {};                                  res: string[] };
   'anki.countExisting':{ req: { word: string };                    res: number };
   'mine':              { req: MineRequest;                         res: MineResult };
-  'mine.context':      { req: { noteId: number; context: Cue[] };  res: void };
+  // Late completion (DOM-site context and/or YouTube audio). `req` is the final MineRequest
+  // (context, audio, contextAudio filled in); the background is stateless between the two calls.
+  'mine.context':      { req: { noteId: number; context: Cue[]; req?: MineRequest }; res: void };
   'jimaku.search':     { req: { media: MediaInfo; query?: string };res: JimakuFile[] };
-  'jimaku.fetch':      { req: { file: JimakuFile };                res: Cue[] };
+  'jimaku.fetch':      { req: { file: JimakuFile; episode?: number | null }; res: Cue[] };
   'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
   'settings.open':     { req: {};                                  res: void };
   'tab.id':            { req: {};                                  res: number };   // sender's tab (content scripts can't see it)
 }
 export type MessageType = keyof MessageMap;
 export type Envelope<T extends MessageType = MessageType> = { type: T; payload: MessageMap[T]['req'] };
-export type Reply<T extends MessageType> = { ok: true; value: MessageMap[T]['res'] } | { ok: false; error: string; fix?: string };
+export type Reply<T extends MessageType> = { ok: true; value: MessageMap[T]['res'] } | { ok: false; error: string; fix?: string; action?: UserFacingAction };

@@ -35,7 +35,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 describe('mine', () => {
   it('requires a deck', async () => {
     const d = mk({ deck: null });
-    await expect(mine(req(), d)).rejects.toThrow('Choose a deck first');
+    const err = await mine(req(), d).catch((e) => e);
+    expect(err.message).toBe('Choose a deck in Settings');
+    expect(err.action).toBe('open-settings');
     expect(d.addMinedNote).not.toHaveBeenCalled();
   });
   it('does not wait on AI', async () => {
@@ -76,12 +78,55 @@ describe('mine', () => {
     const last = (d2.updateFields as any).mock.calls.at(-1);
     expect(last[3].picture[0].url).toBe('http://img/1');
   });
-  it('late context updates SentenceContext then enriches once', async () => {
+  it('image search replaces the Image field', async () => {
+    const d = mk({ imageSearch: { enabled: true, provider: 'brave', apiKey: 'b' } });
+    await enrichNote(42, req(), d);
+    const last = (d.updateFields as any).mock.calls.at(-1);
+    expect(last[2]).toEqual({ Image: '' });
+  });
+  it('sends all entries of the clicked result to AI, chosen entry first', async () => {
     const d = mk();
-    await mine(req({ contextComplete: false }), d); await tick();
-    expect(d.enrich).not.toHaveBeenCalled();
-    await lateContext(42, [{ start: 10, end: 12, text: '食べた' }], d);
-    expect((d.updateFields as any).mock.calls[0][2]).toEqual({ SentenceContext: 'ctx' });
+    const alt: DictEntry = { ...entry(), id: 2, headword: '喰べる' };
+    await enrichNote(42, req({ alternatives: [entry(), alt] }), d);
+    expect((d.enrich as any).mock.calls[0][1].entries.map((e: DictEntry) => e.id)).toEqual([1, 2]);
+  });
+  it('does not enrich at add time when context or audio is still pending', async () => {
+    for (const o of [{ contextComplete: false }, { audioPending: true }]) {
+      const d = mk();
+      expect(await mine(req(o), d)).toEqual({ noteId: 42 });
+      await tick();
+      expect(d.enrich).not.toHaveBeenCalled();
+    }
+  });
+  it('late context is stateless: updates SentenceContext then enriches with the final request', async () => {
+    const d = mk();
+    const final = req({ contextComplete: false });
+    await lateContext(42, [{ start: 10, end: 12, text: '食べた' }], final, d);
+    const call = (d.updateFields as any).mock.calls[0];
+    expect(call[2]).toEqual({ SentenceContext: 'ctx' });
+    expect(call[3]).toBeUndefined();
     expect(d.enrich).toHaveBeenCalledTimes(1);
+    expect((d.enrich as any).mock.calls[0][1].before).toEqual([]);
+  });
+  it('late completion attaches (replaces) Audio and enriches with the context audio', async () => {
+    const audioMedia = [{ filename: 'km_1_a.wav', fields: ['Audio'], data: 'QQ' }];
+    const d = mk({}, { buildMedia: () => ({ audio: audioMedia }) });
+    const final = req({
+      audioPending: true,
+      audio: { base64: 'QQ', mime: 'audio/wav' }, contextAudio: { base64: 'CTX', mime: 'audio/wav' },
+    });
+    await lateContext(42, final.context, final, d);
+    const call = (d.updateFields as any).mock.calls[0];
+    expect(call[2]).toEqual({ SentenceContext: 'ctx', Audio: '' });
+    expect(call[3]).toEqual({ audio: audioMedia });
+    expect((d.enrich as any).mock.calls[0][1].audio.base64).toBe('CTX');
+  });
+  it('late context without a request is ignored', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const d = mk();
+    await lateContext(42, [], undefined, d);
+    expect(d.updateFields).not.toHaveBeenCalled();
+    expect(d.enrich).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
