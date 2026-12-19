@@ -224,6 +224,11 @@ export class Popup {
 
     const tags = el('div', 'km-tags');
     if (entry.common) tags.appendChild(el('span', 'km-tag km-tag-common', 'common'));
+    if (entry.freq !== undefined) {
+      const freq = el('span', 'km-tag km-tag-freq', `JPDB ${entry.freq}`);
+      freq.title = 'JPDB frequency rank (lower = more common)';
+      tags.appendChild(freq);
+    }
     if (result.reasons.length) tags.appendChild(el('span', 'km-tag km-reasons', result.reasons.map((r) => `« ${r}`).join(' ')));
     if (tags.childElementCount) article.appendChild(tags);
 

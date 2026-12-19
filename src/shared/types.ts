@@ -12,6 +12,7 @@ export interface DictEntry {
   definitionsJa: string[];       // Japanese Wiktionary, may be []
   pitch: number[];               // downstep positions (Kanjium), may be []
   common: boolean;
+  freq?: number;                 // JPDB frequency rank (lower = more frequent); absent = unknown
 }
 export interface LookupResult {
   matchedText: string;           // surface text consumed from the scan string

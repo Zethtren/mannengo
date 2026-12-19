@@ -49,6 +49,15 @@ describe('Popup', () => {
     expect(text).toContain('食物を口に入れる。');
   });
 
+  it('shows the JPDB rank tag only when freq is present', () => {
+    const a = setup();
+    a.popup.open([result(entry({ freq: 44 }))], anchor, handlers());
+    expect(a.root.querySelector('.km-tag-freq')!.textContent).toBe('JPDB 44');
+    const b = setup();
+    b.popup.open([result(entry())], anchor, handlers());
+    expect(b.root.querySelector('.km-tag-freq')).toBeNull();
+  });
+
   it('shows the Already in deck badge and keeps Add enabled', async () => {
     const { root, popup } = setup();
     popup.open([result(entry())], anchor, handlers({ existingCount: async () => 2 }));

@@ -194,3 +194,58 @@ describe('lookup: which "usually kana" words count as kana-written', () => {
     expect(ids(res[0])).toEqual([202]);
   });
 });
+
+describe('lookup: Yomitan-style ranking with JPDB frequency', () => {
+  const IKU = 'Godan verb - Iku/Yuku special class';
+  const V5U = "Godan verb with 'u' ending";
+  const withFreq = (e: DictEntry, freq?: number): DictEntry => (freq === undefined ? e : { ...e, freq });
+
+  it('行った ranks 行く (more frequent) before 行う', async () => {
+    const fake = fakeLoader([
+      withFreq(entry(400, '行う', 'おこなう', [V5U], true), 361),
+      withFreq(entry(401, '行く', 'いく', [IKU], true), 44),
+    ]);
+    const res = await lookup('行った', fake);
+    expect(res[0].matchedText).toBe('行った');
+    expect(res[0].dictionaryForm).toBe('行く');
+    expect(res.filter((r) => r.matchedText === '行った').map((r) => r.dictionaryForm)).toEqual(['行く', '行う']);
+  });
+
+  it('orders entries inside a group by frequency, unknown frequency last, then common', async () => {
+    const fake = fakeLoader([
+      entry(500, '見る', 'みる', ['Ichidan verb'], true),        // no freq
+      withFreq(entry(501, '見る', 'みる', ['Ichidan verb']), 30), // uncommon but frequent
+      withFreq(entry(502, '見る', 'みる', ['Ichidan verb'], true), 900),
+    ]);
+    const res = await lookup('見る', fake);
+    expect(ids(res[0])).toEqual([501, 502, 500]);
+  });
+
+  it('an exact headword match beats a more frequent reading match', async () => {
+    const fake = fakeLoader([
+      // common "usually kana" word, so the same tier as いる; matched only through its reading
+      { ...withFreq(entry(600, '居る', 'いる', ['Ichidan verb'], true), 5), senses: [{ pos: ['Ichidan verb'], glosses: ['x'], misc: ['word usually written using kana alone'] }] },
+      withFreq(entry(601, 'いる', 'いる', ['Ichidan verb']), 5000),
+    ]);
+    const res = await lookup('いる', fake);
+    expect(ids(res[0])).toEqual([601, 600]);
+  });
+
+  it('fewer deinflection reasons still beat frequency', async () => {
+    const fake = fakeLoader([
+      withFreq(entry(700, '見', 'み', [NOUN]), 9000),
+      withFreq(entry(701, '見る', 'みる', ['Ichidan verb'], true), 10),
+    ]);
+    const res = await lookup('見', fake);
+    expect(res[0].dictionaryForm).toBe('見');
+    expect(res[0].reasons).toEqual([]);
+  });
+
+  it('frequency does not lift a reading-only kanji match above a particle', async () => {
+    const fake = fakeLoader([
+      withFreq(entry(800, 'の', 'の', ['particle'], true), 1),
+      withFreq(entry(801, '鋸', 'のこ', [NOUN]), 2), // absurdly frequent: still weak tier
+    ]);
+    expect((await lookup('のこと', fake))[0].matchedText).toBe('の');
+  });
+});

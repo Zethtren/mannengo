@@ -5,7 +5,7 @@ Safari Web Extension (macOS, MV3, TypeScript) for Japanese sentence mining: hove
 ## Setup (local, unsigned build)
 
 1. `npm install`
-2. `npm run build:dict` — downloads JMdict / Kanjium / Wiktionary data and writes `data/dict/` (needed once; `scripts/build-app.sh` refuses to run without it).
+2. `npm run build:dict` — downloads JMdict / Kanjium / Wiktionary / JPDB frequency data and writes `data/dict/` (needed once; `scripts/build-app.sh` refuses to run without it).
 3. `scripts/build-app.sh` — builds the extension and the macOS container app (ad-hoc signed) and prints the `.app` path.
 4. Open the built `Kotoba Mine.app` once (this registers the extension with Safari).
 5. Safari → Settings → Advanced → enable "Show features for web developers", then Develop → **Allow Unsigned Extensions** (needed again after every Safari restart).
@@ -15,6 +15,10 @@ Safari Web Extension (macOS, MV3, TypeScript) for Japanese sentence mining: hove
 9. Open Kotoba Mine Settings (toolbar icon → Open settings) and choose a deck.
 
 Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jimaku; needs a Jimaku API key) and Rakuten Viki. DRM sites (Netflix, Disney+, Max, Crunchyroll, Viki) produce text-only cards (no screenshot or audio).
+
+## Data sources
+
+`npm run build:dict` downloads JMdict, Kanjium and Wiktionary data (licenses in NOTICE.md) and JPDB word-frequency ranks (`JPDB_v2.2_Frequency_Kana.zip` from github.com/Kuuuube/yomitan-dictionaries), used to rank lookups like Yomitan with a frequency dictionary and shown as "JPDB n" in the popup. The JPDB data has no explicit license: it is scraped from jpdb.io, so treat it as personal use only and do not redistribute builds that include it.
 
 ## Develop
 
