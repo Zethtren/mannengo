@@ -1,7 +1,7 @@
 # Kotoba Mine — Design
 
 Date: 2026-12-19
-Status: Draft for approval
+Status: Draft for approval (builder-check answers folded in)
 
 ## Intent
 
@@ -45,29 +45,36 @@ A Safari extension for Japanese sentence mining while watching shows. It should 
 ### Subtitles
 
 - **Crunchyroll:** identify the series and episode from the page (title/metadata), search Jimaku, pick the best-matching Japanese subtitle file (SRT/ASS/VTT), parse it, and draw it over the player, synced to `video.currentTime`. The user needs a way to pick a different file when the guess is wrong, and a timing offset nudge (± seconds).
-- **YouTube / Netflix / Disney+ / Max:** use the site's own Japanese subtitle track when one exists. The extension reads the cue text (from the site's subtitle data or the rendered caption DOM) and either makes the native captions hoverable or replaces them with its own selectable overlay. Fetching Jimaku subs for these sites is not required for v1.
+- **YouTube / Netflix / Disney+ / Max:** the user watches with **Japanese subtitles only** on screen (user decision) and relies on the popup for English. So the extension only needs to handle the *selected, visible* Japanese track. It reads the cue text (from the site's subtitle data or the rendered caption DOM) and either makes the native captions hoverable or replaces them with its own selectable overlay. There's no need for dual-track display or for pulling hidden tracks. Fetching Jimaku subs for these sites is not required for v1.
 - The extension keeps a rolling window of nearby cues, at least ±3 lines around the current one, for card context and AI input.
 
 ### Lookup popup
 
 - Trigger: **Shift + hover** over subtitle text (Yomitan default), or **mouse highlight** of a word or phrase.
 - Scan: longest-match from the cursor position, with deinflection rules (Yomitan's rule set is a fine reference).
-- Popup shows: headword, reading (furigana), pitch accent if known, numbered definitions grouped by part of speech, and an **"Add to Anki"** button per entry. It also shows a "✓ already in deck" state when AnkiConnect reports a duplicate.
+- Popup shows: headword, reading (furigana), pitch accent if known, and definitions in **both English and Japanese** (user requirement):
+  - English: JMdict, numbered, grouped by part of speech.
+  - Japanese (monolingual): **Japanese Wiktionary** (via the kaikki.org/wiktextract extract, CC BY-SA), bundled offline. Coverage is partial. When an entry has no Japanese definition and a Gemini key is set, the *card* gets a short Gemini-written Japanese definition (see AI). The popup just shows nothing for that section. *(My call: this is the only free, redistributable JA–JA source. Commercial dictionaries like 大辞林 are out.)*
+  - An **"Add to Anki"** button per entry.
+- **Duplicates: inform but allow** (user decision). If the word already exists as a note in the chosen deck, the popup shows "Already in deck (N)" and the add button stays active. The user often mines the same word again on purpose because a new context shows a different nuance. Implementation: `allowDuplicate: true`, `duplicateScope: "deck"`, with the existing count found by `findNotes` on `Word`.
 - Opening the popup pauses the video, and closing it resumes playback if it was playing before. *(Builder's call: this follows Yomitan/Lexirise convention. Make it a setting.)*
 
 ### Anki cards
 
-- On first run the extension creates a note type named **"Kotoba Mine"** in Anki through AnkiConnect, with these fields: `Word`, `Reading`, `Definition`, `Sentence` (with the target word bolded), `SentenceContext` (surrounding lines), `Image`, `Audio`, `PitchAccent`, `AIExplanation`, `Source` (site + show + episode + timestamp, with a link back where possible).
-- Settings let the user pick the **deck from a dropdown** populated from AnkiConnect (`deckNames`), and optionally map to a different existing note type.
+- On first run the extension creates a note type named **"Kotoba Mine"** in Anki through AnkiConnect, with these fields, in this order (`Word` first, since it's the duplicate key):
+  `Word`, `Reading`, `PitchAccent`, `DefinitionEN` (JMdict), `DefinitionJA` (Wiktionary, or Gemini fallback), `Sentence` (the subtitle exactly as written, target word bolded), `SentenceContext` (±3 surrounding lines), `Image`, `Audio`, `AIDefinition` (the sense that fits this context), `AINotes` (nuance explanation + corrected sentence if the audio disagreed), `Source` (site + show + episode + timestamp, with a link back where possible).
+- **AI never overwrites** dictionary or subtitle fields. It only fills `AIDefinition`, `AINotes`, and (when empty) `DefinitionJA`. *(My call.)*
+- Settings let the user pick the **deck from a dropdown** populated from AnkiConnect (`deckNames`). v1 uses only the Kotoba Mine note type. Mapping to some other existing note type (Lapis, JPMN, …) is **deferred to v2**. *(My call: the user is new to Anki and has no existing note type to preserve.)*
 - "Add to Anki" creates the note right away with the dictionary data. If AI is enabled, the note is then **updated in place** once Gemini answers. A slow or failed AI call never blocks or loses the card.
-- **Image:** the episode thumbnail from the page's `og:image` (or the site's equivalent), stored via AnkiConnect's `picture` field option. If Brave image search is enabled, Gemini writes the search query and the top suitable result replaces the thumbnail. If the search fails, the card keeps the thumbnail.
-- **Audio (YouTube only):** a clip of the current cue (with small padding), taken from the unprotected `<video>` element with `captureStream()` + `MediaRecorder` or an equivalent method. YouTube cards may also get a screenshot frame, since it isn't DRM-protected. On DRM sites the Audio field stays empty.
+- **Image** (one field, priority order; *my call*): (1) on YouTube, a screenshot of the current frame. (2) Otherwise, if image search is enabled, the top suitable result for a Gemini-written query. (3) The episode thumbnail from the page's `og:image` (or the site's equivalent). Each step falls back to the next on failure. Images are stored via AnkiConnect's `picture` option.
+- Image search sits behind a small provider interface, with Brave as the default. Check at build time that Brave's free tier still exists. If it's gone, pick another free image-search provider, or ship it as an optional paid add-on and say so. *(My call.)*
+- **Audio (YouTube only):** a clip of the current cue (with small padding). Safari lacks reliable `HTMLMediaElement.captureStream()`. The intended approach: YouTube plays via MSE `blob:` URLs (same-origin), so route the `<video>` through Web Audio (`createMediaElementSource` → destination, plus a tap) and keep a **rolling ~30s PCM ring buffer** in an AudioWorklet. On "Add to Anki", slice the cue range plus padding and encode it to MP3/WAV/Opus. **The first build task is a spike to prove this in Safari without hurting playback.** If it can't be done cleanly, drop audio on YouTube too (screenshot stays), and Gemini gets text only everywhere. *(My call: this risk is technical, not a preference.)* On DRM sites the Audio field stays empty.
 
 ### AI enrichment (Gemini)
 
 - One key, pasted in on the settings page. The model choice is the builder's, defaulting to a current fast and cheap Gemini model that accepts audio. It should be a setting.
-- Input: the target word, all dictionary entries for it, the current line, ±3 surrounding lines, show/episode title, and on YouTube the audio clip plus a few seconds of surrounding audio.
-- Output (structured JSON): the best-fitting definition (index into the dictionary entries, or a short gloss), a corrected sentence if the audio disagrees with the subtitle, a 1–2 sentence English explanation of nuance and usage in this context, and an image search query.
+- Input: the target word, all dictionary entries for it (EN and JA), the current line, ±3 surrounding lines, show/episode title, and on YouTube the audio for the cue plus a few seconds either side (from the ring buffer).
+- Output (structured JSON): the best-fitting sense (index into the dictionary entries plus a short gloss) → `AIDefinition`; a corrected sentence if the audio disagrees with the subtitle and a 1–2 sentence English explanation of nuance and usage in this context → `AINotes`; a short Japanese definition, used only if `DefinitionJA` is empty; and an image search query.
 - When there's no key, the AI step is skipped silently.
 
 ### Settings page
