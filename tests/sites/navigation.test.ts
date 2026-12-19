@@ -8,7 +8,8 @@ vi.mock('webextension-polyfill', () => ({
 }));
 const send = vi.fn(async (_t: string, _p?: unknown) => undefined as unknown);
 vi.mock('../../src/shared/messaging', () => ({ send: (t: string, p: unknown) => send(t, p) }));
-vi.mock('../../src/media/audioRecorder', () => ({ AudioRecorder: { create: async () => null } }));
+const create = vi.hoisted(() => vi.fn(async (_v: unknown) => null));
+vi.mock('../../src/media/audioRecorder', () => ({ AudioRecorder: { create: (v: unknown) => create(v) } }));
 
 import { watchNavigation, type SiteAdapter } from '../../src/sites/adapter';
 import { startSite } from '../../src/content/app';
@@ -87,6 +88,7 @@ describe('startSite (content wiring)', () => {
     await wait(30);
 
     expect(ctrl.store.at(5)).toBeNull();
+    expect(style()).toBeNull(); // no cues: the site's own captions are back
     video.dispatchEvent(new Event('timeupdate'));
     expect(ctrl.overlay()?.cue ?? null).toBeNull();
     expect(adapter.attaches).toBe(2);
@@ -150,5 +152,49 @@ describe('startSite (content wiring)', () => {
     const late = send.mock.calls.filter((c) => c[0] === 'mine.context');
     expect(late).toHaveLength(1);
     expect(late[0][1]).toEqual({ noteId: 42, context: [{ start: 7, end: 8, text: 'あ' }, { start: 9, end: 10, text: 'い' }, { start: 11, end: 12, text: 'う' }] });
+  });
+
+  it('hides native captions only while the store has cues', async () => {
+    const adapter = fakeAdapter([]);
+    ctrl = startSite(adapter, { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
+    await ctrl.ready;
+    const style = () => document.head.querySelector('style[data-kotoba-mine]');
+    expect(style()).toBeNull();
+    ctrl.store.set([{ start: 0, end: 1, text: '字幕' }]);
+    expect(style()).not.toBeNull();
+    history.pushState({}, '', '/watch/9');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(style()).toBeNull();
+  });
+
+  it('starts the audio recorder on any page gesture before the first lookup', async () => {
+    create.mockClear();
+    const adapter = { ...fakeAdapter([]), capturesMedia: true };
+    ctrl = startSite(adapter, { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
+    await ctrl.ready;
+    expect(create).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).toBe(document.querySelector('video'));
+  });
+
+  it("a user's own play clears the pause-on-lookup memo", async () => {
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });
+    let paused = false;
+    Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+    video.pause = () => { paused = true; };
+    const play = vi.fn(async () => { paused = false; });
+    video.play = play;
+    ctrl = startSite(fakeAdapter([{ start: 4, end: 6, text: '猫' }]), { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
+    await ctrl.ready;
+    const entry = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [], common: true };
+    ctrl.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 1, 1), cue: ctrl.store.at(5)! });
+    expect(paused).toBe(true);
+    paused = false;
+    video.dispatchEvent(new Event('play')); // user resumed, then pauses again themselves
+    paused = true;
+    ctrl.closePopup();
+    expect(play).not.toHaveBeenCalled();
   });
 });

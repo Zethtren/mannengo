@@ -23,8 +23,9 @@ export function parseJson3(body: string): Cue[] {
   return cues.sort((a, b) => a.start - b.start);
 }
 
-const currentVideoId = (): string | null => {
-  const u = new URL(location.href);
+const currentVideoId = (href: string = location.href): string | null => {
+  let u: URL;
+  try { u = new URL(href, 'https://www.youtube.com'); } catch { return null; }
   return u.searchParams.get('v') ?? u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/)?.[1] ?? null;
 };
 
@@ -66,10 +67,18 @@ export const youtube: SiteAdapter = {
   matches: (l) => hostIs(l, /(^|\.)youtube\.com$/),
   findVideo: (doc) => largestVideo(doc, { prefer: '#movie_player video' }),
   mediaInfo(doc): MediaInfo | null {
-    const title = doc.querySelector('meta[name="title"]')?.getAttribute('content')?.trim()
-      || doc.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '').trim();
-    if (!title) return null;
-    return { site: 'youtube', url: doc.location?.href ?? doc.URL, showTitle: title, thumbnailUrl: findThumbnail(doc) };
+    const url = doc.location?.href ?? doc.URL;
+    const id = currentVideoId(url);
+    // YouTube's SPA does not update <head> meta/og tags on navigation; trust them only when
+    // og:url/canonical names the current video. document.title is kept current.
+    const headUrl = doc.querySelector('meta[property="og:url"]')?.getAttribute('content')
+      ?? doc.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '';
+    const headFresh = !!id && !!headUrl && currentVideoId(headUrl) === id;
+    const fromTitle = doc.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '').trim();
+    const title = (headFresh ? doc.querySelector('meta[name="title"]')?.getAttribute('content')?.trim() : '') || fromTitle;
+    if (!title || title === 'YouTube') return null;
+    const thumbnailUrl = headFresh ? findThumbnail(doc) : id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined;
+    return { site: 'youtube', url, showTitle: title, thumbnailUrl };
   },
   attach(_video: HTMLVideoElement, store: CueStore) {
     listen();

@@ -96,19 +96,26 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
 
   // --- audio (YouTube only): created lazily inside a user gesture --------------------------
 
+  let recorderGen = 0; // bumps on drop so an in-flight create() for the old video is discarded
   const ensureRecorder = (video: HTMLVideoElement) => {
     if (!adapter.capturesMedia || recorder || recorderPending) return;
     recorderPending = true;
+    const gen = recorderGen;
     AudioRecorder.create(video).then(
       (r) => {
+        if (gen !== recorderGen) { r?.dispose(); return; }
         recorderPending = false;
         if (disposed || session?.video !== video) r?.dispose();
         else recorder = r; // null: retried on the next gesture
       },
-      (e) => { recorderPending = false; console.warn('[kotoba-mine] audio recorder', e); },
+      (e) => {
+        if (gen === recorderGen) recorderPending = false;
+        console.warn('[kotoba-mine] audio recorder', e);
+      },
     );
   };
-  const dropRecorder = () => { recorder?.dispose(); recorder = null; };
+  /** Also used on navigation so a new video's clips can't contain the old video's samples. */
+  const dropRecorder = () => { recorderGen++; recorderPending = false; recorder?.dispose(); recorder = null; };
 
   // --- pause / resume ----------------------------------------------------------------------
 
@@ -202,27 +209,34 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       const cue = store.at(video.currentTime);
       if (cue !== overlay.cue) overlay.show(cue);
     };
-    const offStore = store.onChange(render);
+    // Hide the site's own captions only while we actually have cues to show instead, so e.g.
+    // YouTube viewers with English captions keep them.
+    const syncNative = () => { if (store.size) hideNative(); else showNative(); };
+    const offStore = store.onChange(() => { render(); syncNative(); });
     for (const ev of ['timeupdate', 'seeked', 'loadeddata']) video.addEventListener(ev, render);
+    // A play the user started themselves means closing the popup must not "resume" anything.
+    const onPlay = () => { pausedByUs = false; };
+    video.addEventListener('play', onPlay);
 
-    // Gestures that may start the audio recorder (Web Audio needs a user activation).
-    const onKey = (e: KeyboardEvent) => { if (e.key === settings.scanModifier) ensureRecorder(video); };
-    const onPointer = () => ensureRecorder(video);
-    doc.addEventListener('keydown', onKey, true);
-    mounted.root.addEventListener('pointerdown', onPointer, true);
+    // Any page gesture may start the audio recorder (Web Audio needs a user activation), so it
+    // is already buffering by the first lookup. ensureRecorder is idempotent.
+    const onGesture = () => ensureRecorder(video);
+    doc.addEventListener('keydown', onGesture, true);
+    doc.addEventListener('pointerdown', onGesture, true);
 
-    hideNative();
     session = {
       video, mounted, overlay, popup, scanner,
       attachment: adapter.attach(video, store),
       teardown: [
         offStore,
         () => { for (const ev of ['timeupdate', 'seeked', 'loadeddata']) video.removeEventListener(ev, render); },
-        () => doc.removeEventListener('keydown', onKey, true),
-        () => mounted.root.removeEventListener('pointerdown', onPointer, true),
+        () => video.removeEventListener('play', onPlay),
+        () => doc.removeEventListener('keydown', onGesture, true),
+        () => doc.removeEventListener('pointerdown', onGesture, true),
       ],
     };
     render();
+    syncNative();
   };
 
   const closeSession = () => {
@@ -253,11 +267,24 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     if (v && !disposed && !session) openSession(v);
   };
 
+  const episodeKey = (x: MediaInfo | null) => x && `${x.showTitle}\u0000${x.seasonNumber ?? ''}\u0000${x.episodeNumber ?? ''}`;
+
   const onNavigate = (m: MediaInfo | null, reason: NavigationReason) => {
-    if (reason === 'media') { if (m) media = m; return; }
-    // New page/episode: the previous episode's cues and metadata must never show again.
+    if (reason === 'media') {
+      const prev = media;
+      if (m) media = m;
+      // Crunchyroll picks its subtitles from the metadata: new episode metadata = new subtitles.
+      if (adapter.id === 'crunchyroll' && m && episodeKey(m) !== episodeKey(prev)) reattach(m);
+      return;
+    }
+    reattach(m);
+  };
+
+  /** New page/episode: the previous episode's cues and metadata must never show again. */
+  const reattach = (m: MediaInfo | null) => {
     media = m;
     resetCues();
+    dropRecorder();
     const s = session;
     if (!s) return;
     pausedByUs = false;

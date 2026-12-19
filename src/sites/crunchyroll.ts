@@ -61,7 +61,30 @@ function fromTitle(raw: string | undefined | null): Omit<MediaInfo, 'site' | 'ur
   };
 }
 
+const watchId = (href: string): string | null => {
+  try { return new URL(href, 'https://www.crunchyroll.com').pathname.match(/\/watch\/([^/?#]+)/)?.[1] ?? null; } catch { return null; }
+};
+
+/** The episode URL the page metadata describes: JSON-LD TVEpisode url, og:url, or canonical. */
+function metadataUrl(doc: Document): string | null {
+  for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const d = JSON.parse(s.textContent ?? '') as { '@type'?: string; url?: unknown };
+      if (d?.['@type'] === 'TVEpisode' && typeof d.url === 'string') return d.url;
+    } catch { /* ignore */ }
+  }
+  return doc.querySelector('meta[property="og:url"]')?.getAttribute('content')
+    ?? doc.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null;
+}
+
+/**
+ * Returns null when the metadata belongs to another episode: after an SPA navigation the head
+ * can still describe the previous one until the app re-renders it.
+ */
 export function parseCrunchyrollMedia(doc: Document, url: string): MediaInfo | null {
+  const here = watchId(url);
+  const meta = metadataUrl(doc);
+  if (here && meta && watchId(meta) !== here) return null;
   const og = doc.querySelector('meta[property="og:title"]')?.getAttribute('content');
   const found = fromJsonLd(doc) ?? fromTitle(og) ?? fromTitle(doc.title);
   if (!found) return null;
@@ -75,11 +98,12 @@ export function parseCrunchyrollMedia(doc: Document, url: string): MediaInfo | n
 }
 
 async function resolveMedia(isLive: () => boolean): Promise<MediaInfo | null> {
-  // Metadata can render after the player; retry for ~10 s.
+  // Metadata for this episode can render after the player (or still be the previous episode's
+  // after an SPA navigation); poll for ~5 s.
   for (let i = 0; i < 10 && isLive(); i++) {
     const m = crunchyroll.mediaInfo(document) ?? (await requestTopMediaInfo());
     if (m) return m;
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 500));
   }
   return null;
 }
@@ -101,7 +125,6 @@ export const crunchyroll: SiteAdapter = {
     let live = true;
     let key: string | null = null;
     let state: CrunchyrollState = { files: [], selectedIndex: 0, offset: 0, status: 'loading' };
-    let loadedUrl: string | null = null;
     let loadSeq = 0;
 
     const write = async (patch: Partial<CrunchyrollState>) => {
@@ -115,25 +138,24 @@ export const crunchyroll: SiteAdapter = {
       void write({ status: 'error', error });
     };
     const load = async (file: JimakuFile | undefined) => {
-      if (!file || file.url === loadedUrl) return;
-      loadedUrl = file.url;
+      if (!file) return;
       const seq = ++loadSeq;
-      try {
-        const cues = await send('jimaku.fetch', { file });
-        if (live && seq === loadSeq) store.set(cues);
-      } catch (e) {
-        if (seq === loadSeq) loadedUrl = null; // allow retrying the same file
-        throw e;
-      }
+      const cues = await send('jimaku.fetch', { file });
+      if (live && seq === loadSeq) store.set(cues);
     };
 
     const onChanged = (changes: Record<string, browser.Storage.StorageChange>, area: string) => {
       if (!live || !key || area !== stateChangeAreaName() || !changes[key]) return;
       const next = changes[key].newValue as CrunchyrollState | undefined;
       if (!next) return;
+      const prev = state;
       state = next;
       store.offset = next.offset ?? 0;
-      load(next.files?.[next.selectedIndex]).catch(fail);
+      // Only a changed selection loads: our own writes (e.g. status 'error') must not refetch.
+      const selected = (st: CrunchyrollState) => st.files?.[st.selectedIndex]?.url;
+      if (next.selectedIndex !== prev.selectedIndex || selected(next) !== selected(prev)) {
+        load(next.files?.[next.selectedIndex]).catch(fail);
+      }
     };
 
     void (async () => {

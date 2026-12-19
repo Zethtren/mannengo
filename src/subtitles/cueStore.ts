@@ -38,6 +38,8 @@ export class CueStore {
     return stored;
   }
 
+  get size(): number { return this.cues.length; }
+
   clear(): void {
     this.cues = [];
     this.emit();

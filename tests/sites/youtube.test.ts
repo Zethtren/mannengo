@@ -59,9 +59,17 @@ describe('youtube adapter', () => {
     expect(store.at(4)?.text).toBe('猫が好きです');
   });
 
-  it('mediaInfo reads meta title', () => {
-    document.head.innerHTML = '<meta name="title" content="日本語の動画">';
-    expect(youtube.mediaInfo(document)).toMatchObject({ site: 'youtube', showTitle: '日本語の動画' });
+  it('mediaInfo reads head meta when og:url names the current video', () => {
+    document.head.innerHTML = '<meta name="title" content="日本語の動画"><meta property="og:url" content="https://www.youtube.com/watch?v=abc">'
+      + '<meta property="og:image" content="https://i.ytimg.com/vi/abc/maxresdefault.jpg">';
+    expect(youtube.mediaInfo(document)).toMatchObject({ site: 'youtube', showTitle: '日本語の動画', thumbnailUrl: 'https://i.ytimg.com/vi/abc/maxresdefault.jpg' });
     expect(youtube.capturesMedia).toBe(true);
+  });
+
+  it('mediaInfo ignores stale head meta after SPA navigation', () => {
+    document.head.innerHTML = '<meta name="title" content="前の動画"><meta property="og:url" content="https://www.youtube.com/watch?v=old">'
+      + '<meta property="og:image" content="https://i.ytimg.com/vi/old/maxresdefault.jpg">';
+    document.title = '次の動画 - YouTube';
+    expect(youtube.mediaInfo(document)).toMatchObject({ showTitle: '次の動画', thumbnailUrl: 'https://i.ytimg.com/vi/abc/hqdefault.jpg' });
   });
 });
