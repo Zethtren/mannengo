@@ -16,6 +16,13 @@
 .km-overlay[hidden] { display: none; }
 .km-overlay ::selection { background: var(--ctp-mauve); color: var(--ctp-base); }
 
+/* Matched word, drawn over the subtitle while the popup is open. */
+.km-mark {
+  position: absolute; pointer-events: none; box-sizing: border-box; border-radius: 3px;
+  background: color-mix(in srgb, var(--ctp-mauve) 28%, transparent);
+  border-bottom: 2px solid var(--ctp-mauve);
+}
+
 /* --- Popup --- */
 .km-popup {
   position: absolute; pointer-events: auto; box-sizing: border-box;

@@ -120,4 +120,16 @@ describe('Popup', () => {
     expect(popup.isOpen()).toBe(false);
     expect(root.querySelector('.km-popup')).toBeNull();
   });
+
+  it('highlights the matched word (the anchor) while open, one mark at a time', () => {
+    const { root, popup } = setup();
+    popup.open([result(entry())], anchor, handlers());
+    const mark = root.querySelector('.km-mark') as HTMLElement;
+    expect(mark).not.toBeNull();
+    expect([mark.style.width, mark.style.height]).toEqual(['40px', '20px']);
+    popup.open([result(entry())], anchor, handlers()); // replaced, not stacked
+    expect(root.querySelectorAll('.km-mark')).toHaveLength(1);
+    popup.close();
+    expect(root.querySelector('.km-mark')).toBeNull();
+  });
 });

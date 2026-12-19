@@ -32,6 +32,22 @@ describe('convertJmdict', () => {
     expect(cat.headword).toBe('ねこ');
     expect(cat.senses[0].misc).toContain('word usually written using kana alone');
   });
+
+  it('never uses a search-only / rare / outdated kanji spelling as the headword', () => {
+    const word = (id: string, kanji: { text: string; tags: string[] }[], kana: string) => ({
+      id, kanji: kanji.map((k) => ({ ...k, common: false })),
+      kana: [{ text: kana, common: true, tags: [], appliesToKanji: ['*'] }],
+      sense: [{ partOfSpeech: ['prt'], misc: [], gloss: [{ text: 'x' }] }],
+    });
+    const out = convertJmdict({ tags: {}, words: [
+      word('1', [{ text: '乃', tags: ['sK'] }, { text: '之', tags: ['sK'] }], 'の'),
+      word('2', [{ text: '行けない', tags: ['sK'] }], 'いけない'),
+      word('3', [{ text: '燐寸', tags: ['rK'] }, { text: '马', tags: ['oK'] }], 'まっち'),
+      word('4', [{ text: '於', tags: ['oK'] }, { text: '於いて', tags: [] }], 'おいて'),
+    ] }) as (DictEntry & { forms: string[] })[];
+    expect(out.map((e) => [e.headword, e.reading])).toEqual([['の', 'の'], ['いけない', 'いけない'], ['まっち', 'まっち'], ['於いて', 'おいて']]);
+    expect(out[0].forms).toEqual(expect.arrayContaining(['乃', '之', 'の'])); // still searchable
+  });
 });
 
 describe('parseAccents', () => {

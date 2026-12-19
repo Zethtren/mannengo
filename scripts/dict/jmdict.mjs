@@ -2,6 +2,8 @@
 // Extra non-contract field `forms` (all kanji + kana spellings) is attached for
 // indexing by writeShards, which strips it before writing entries.
 
+const HIDDEN_KANJI = new Set(['sK', 'rK', 'oK']);
+
 function appliesTo(list, text) {
   return !list || list.length === 0 || list.includes('*') || list.includes(text);
 }
@@ -14,8 +16,12 @@ export function convertJmdict(json) {
     const kanji = w.kanji ?? [];
     const kana = w.kana ?? [];
     if (kana.length === 0) continue;
-    const headword = kanji.length ? kanji[0].text : kana[0].text;
-    const readingForm = kanji.length
+    // Search-only (sK), rarely used (rK) and outdated (oK) spellings stay searchable via `forms`
+    // but never become the headword: の's 乃/之 or いけない's 行けない would otherwise be shown
+    // and ranked as kanji words.
+    const usable = kanji.find((k) => !(k.tags ?? []).some((t) => HIDDEN_KANJI.has(t)));
+    const headword = usable ? usable.text : kana[0].text;
+    const readingForm = usable
       ? (kana.find((k) => appliesTo(k.appliesToKanji, headword)) ?? kana[0])
       : kana[0];
     const senses = [];

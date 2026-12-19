@@ -110,6 +110,8 @@ export function furigana(headword: string, reading: string): DocumentFragment {
 
 export class Popup {
   private element: HTMLElement | null = null;
+  /** Highlight over the looked-up word in the subtitle (Yomitan-style), so the boundary is visible. */
+  private mark: HTMLElement | null = null;
   private generation = 0;
   /**
    * Called after the popup closes (wire to `scanner.reset()` so re-hovering reopens it).
@@ -139,7 +141,10 @@ export class Popup {
     if (!seen.size) return; // nothing to show: never open an empty popup
 
     this.element = popup;
+    this.mark = el('div', 'km-mark');
+    this.root.appendChild(this.mark);
     this.root.appendChild(popup);
+    this.placeMark(this.mark, anchor);
     this.position(popup, anchor);
     document.addEventListener('keydown', this.onKeyDown, true);
     document.addEventListener('mousedown', this.onDocMouseDown, true);
@@ -157,6 +162,8 @@ export class Popup {
     this.generation++;
     this.element.remove();
     this.element = null;
+    this.mark?.remove();
+    this.mark = null;
     document.removeEventListener('keydown', this.onKeyDown, true);
     document.removeEventListener('mousedown', this.onDocMouseDown, true);
     this.root.removeEventListener('mousedown', this.onRootMouseDown as EventListener);
@@ -176,6 +183,14 @@ export class Popup {
   private readonly onRootMouseDown = (e: MouseEvent) => {
     if (this.element && !e.composedPath().includes(this.element)) this.close();
   };
+
+  private placeMark(mark: HTMLElement, anchor: DOMRect): void {
+    const bounds = this.root.host.getBoundingClientRect();
+    mark.style.left = `${anchor.left - bounds.left}px`;
+    mark.style.top = `${anchor.top - bounds.top}px`;
+    mark.style.width = `${anchor.width}px`;
+    mark.style.height = `${anchor.height}px`;
+  }
 
   private position(popup: HTMLElement, anchor: DOMRect): void {
     const bounds = this.root.host.getBoundingClientRect();
