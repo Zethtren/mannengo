@@ -49,6 +49,7 @@ describe('crunchyroll mediaInfo', () => {
     expect(m.showTitle).toBe("Frieren: Beyond Journey's End");
     expect(m.episodeTitle).toBe('Phantoms of the Dead');
     expect(m.site).toBe('crunchyroll');
+    expect(m.seriesId).toBe('GG5H5XQX4');
   });
 
   it('falls back to og:title, then document.title', () => {
@@ -152,6 +153,38 @@ describe('crunchyroll attach', () => {
     await wait(50);
     expect(send.mock.calls.filter((c) => c[0] === 'jimaku.fetch')).toHaveLength(1);
     expect(state()).toMatchObject({ status: 'error', error: 'Jimaku download failed' });
+    att.dispose();
+  });
+
+  it('restores the remembered entry, release and offset without writing memory itself', async () => {
+    const showKey = 'km:show:crunchyroll:id:GG5H5XQX4:s1';
+    store[showKey] = { title: 'Frieren', entryId: 42, release: '[B] Frieren - ##.srt', offset: 1.5, updatedAt: 1 };
+    const mine: JimakuFile[] = [
+      { entryId: 42, name: '[A] Frieren - 05.srt', url: 'https://jimaku.cc/a5', size: 1, episode: 5 },
+      { entryId: 42, name: '[B] Frieren - 05.srt', url: 'https://jimaku.cc/b5', size: 1, episode: 5 },
+    ];
+    send.mockImplementation(async (type: string, p: { file?: JimakuFile }) => {
+      if (type === 'tab.id') return 7;
+      if (type === 'jimaku.search') return mine;
+      if (type === 'jimaku.fetch') return [{ start: 1, end: 2, text: p.file!.name }];
+      throw new Error(type);
+    });
+    const cues = new CueStore();
+    const att = crunchyroll.attach(document.createElement('video'), cues);
+    await wait(20);
+    expect(send).toHaveBeenCalledWith('jimaku.search', { media: expect.objectContaining({ seriesId: 'GG5H5XQX4' }), entryId: 42 });
+    expect(send).toHaveBeenCalledWith('jimaku.fetch', { file: mine[1], episode: 5 });
+    expect(state()).toMatchObject({ selectedIndex: 1, offset: 1.5, status: 'ready' });
+    expect(cues.offset).toBe(1.5);
+    expect(store[showKey]).toEqual({ title: 'Frieren', entryId: 42, release: '[B] Frieren - ##.srt', offset: 1.5, updatedAt: 1 });
+    att.dispose();
+  });
+
+  it('does not remember auto-picks', async () => {
+    send.mockImplementation(async (type: string) => (type === 'tab.id' ? 7 : type === 'jimaku.search' ? files : []));
+    const att = crunchyroll.attach(document.createElement('video'), new CueStore());
+    await wait(20);
+    expect(Object.keys(store).filter((k) => k.startsWith('km:show:'))).toEqual([]);
     att.dispose();
   });
 });

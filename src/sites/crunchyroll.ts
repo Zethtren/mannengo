@@ -3,6 +3,8 @@ import { findThumbnail } from '../media/thumbnail';
 import {
   crunchyrollKey, STATE_AREA, stateArea, type CrunchyrollState,
 } from '../popup/crunchyrollState';
+import { loadShowMemory } from '../jimaku/memory';
+import { pickFileIndex } from '../jimaku/release';
 import { send } from '../shared/messaging';
 import type { CueStore } from '../subtitles/cueStore';
 import type { JimakuFile, MediaInfo } from '../shared/types';
@@ -22,6 +24,14 @@ const num = (v: unknown): number | undefined => {
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const nameOf = (v: unknown): string | undefined => str((v as { name?: unknown } | null)?.name);
 
+const seriesIdOf = (s: { url?: unknown; '@id'?: unknown } | undefined): string | undefined => {
+  for (const v of [s?.url, s?.['@id']]) {
+    if (typeof v !== 'string') continue;
+    try { const id = new URL(v, 'https://www.crunchyroll.com').pathname.match(/\/series\/([^/?#]+)/)?.[1]; if (id) return id; } catch { /* ignore */ }
+  }
+  return undefined;
+};
+
 function fromJsonLd(doc: Document): Omit<MediaInfo, 'site' | 'url'> | null {
   for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
     let data: unknown;
@@ -36,6 +46,7 @@ function fromJsonLd(doc: Document): Omit<MediaInfo, 'site' | 'url'> | null {
         episodeTitle: str(it.name),
         episodeNumber: num(it.episodeNumber),
         seasonNumber: num((it.partOfSeason as { seasonNumber?: unknown } | undefined)?.seasonNumber),
+        seriesId: seriesIdOf((it.partOfSeries as { url?: unknown; '@id'?: unknown } | undefined)),
       };
     }
   }
@@ -169,10 +180,20 @@ export const crunchyroll: SiteAdapter = {
       if (!live) return;
       if (!media) { await write({ status: 'error', error: 'Could not read the show and episode from this page.' }); return; }
       await write({ media });
-      const files = await send('jimaku.search', { media });
+      // Restore what the user chose for this show (popup writes it; we only read).
+      const mem = await loadShowMemory(media).catch(() => undefined);
       if (!live) return;
-      await write({ files, selectedIndex: 0, status: files.length ? 'ready' : 'none' });
-      await load(files[0]);
+      const offset = mem?.offset ?? 0;
+      store.offset = offset;
+      const files = await send('jimaku.search', {
+        media,
+        ...(mem?.query ? { query: mem.query } : {}),
+        ...(mem?.entryId !== undefined ? { entryId: mem.entryId } : {}),
+      });
+      if (!live) return;
+      const selectedIndex = pickFileIndex(files, media.episodeNumber, mem?.release);
+      await write({ files, selectedIndex, offset, status: files.length ? 'ready' : 'none' });
+      await load(files[selectedIndex]);
     })().catch(fail);
 
     return {

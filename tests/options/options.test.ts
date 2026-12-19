@@ -14,6 +14,12 @@ vi.mock('../../src/shared/settings', async (orig) => ({
   saveSettings: (p: Partial<Settings>) => saveSettings(p),
 }));
 
+const saved = vi.hoisted(() => ({ summary: { shows: 2, files: 5, bytes: 300_000 }, cleared: 0 }));
+vi.mock('../../src/jimaku/cache', () => ({
+  savedSummary: async () => ({ ...saved.summary }),
+  clearSaved: async () => { saved.cleared++; saved.summary = { shows: 0, files: 0, bytes: 0 }; },
+}));
+
 import { ADAPTERS } from '../../src/ai/adapters';
 import { initOptions } from '../../src/options';
 
@@ -99,5 +105,16 @@ describe('options page', () => {
   it('shows the extension origin for webCorsOriginList', async () => {
     const root = await mount();
     expect(root.querySelector('#ext-origin')!.textContent).toBe(location.origin);
+  });
+
+  it('shows saved subtitle counts and clears them', async () => {
+    saved.summary = { shows: 2, files: 5, bytes: 300_000 }; saved.cleared = 0;
+    const root = await mount();
+    expect(root.querySelector('#saved-summary')!.textContent).toBe('2 shows remembered · 5 subtitle files saved (0.3 MB)');
+    root.querySelector<HTMLButtonElement>('#clear-saved')!.click();
+    await flush(); await flush();
+    expect(saved.cleared).toBe(1);
+    expect(root.querySelector('#saved-summary')!.textContent).toBe('Nothing saved');
+    expect(root.querySelector<HTMLButtonElement>('#clear-saved')!.disabled).toBe(true);
   });
 });

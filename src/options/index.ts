@@ -1,6 +1,7 @@
 import browser from 'webextension-polyfill';
 import { ADAPTERS } from '../ai/adapters';
 import { loadSettings, saveSettings, type Settings } from '../shared/settings';
+import { clearSaved, savedSummary, type SavedSummary } from '../jimaku/cache';
 import { send } from '../shared/messaging';
 import type { AiConfig, AiProviderId } from '../shared/types';
 
@@ -79,7 +80,20 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   onChange(jimaku, () => void saveSettings({ jimakuKey: jimaku.value.trim() }));
   const saveSub = () => void saveSettings({ subtitle: { fontSizePx: Number(fontSize.value) || 32, bottomPct: Number(bottom.value) || 0 } });
   onChange(fontSize, saveSub); onChange(bottom, saveSub);
-  section('Subtitles', row('Jimaku API key', jimaku), row('Font size (px)', fontSize), row('Bottom offset (%)', bottom));
+  const savedText = el('span', { id: 'saved-summary' }, 'Checking…');
+  const clear = el('button', { id: 'clear-saved', type: 'button' }, 'Clear saved subtitles');
+  const showSaved = (n: SavedSummary) => {
+    const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    savedText.textContent = n.shows || n.files
+      ? `${plural(n.shows, 'show')} remembered · ${plural(n.files, 'subtitle file')} saved (${(n.bytes / 1e6).toFixed(1)} MB)`
+      : 'Nothing saved';
+    clear.disabled = !(n.shows || n.files);
+  };
+  const refreshSaved = () => savedSummary().then(showSaved, (e) => { savedText.textContent = msg(e); });
+  clear.addEventListener('click', () => void clearSaved().then(refreshSaved, (e) => { savedText.textContent = msg(e); }));
+  section('Subtitles', row('Jimaku API key', jimaku), row('Font size (px)', fontSize), row('Bottom offset (%)', bottom),
+    el('div', { class: 'row' }, savedText, clear));
+  void refreshSaved();
 
   // 3. Lookup
   const mod = el('select', { id: 'scan-modifier' });

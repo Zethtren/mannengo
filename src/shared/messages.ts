@@ -9,7 +9,8 @@ export interface MessageMap {
   // Late completion (DOM-site context and/or YouTube audio). `req` is the final MineRequest
   // (context, audio, contextAudio filled in); the background is stateless between the two calls.
   'mine.context':      { req: { noteId: number; context: Cue[]; req?: MineRequest }; res: void };
-  'jimaku.search':     { req: { media: MediaInfo; query?: string };res: JimakuFile[] };
+  // entryId: a remembered Jimaku entry; skips the title search (falls back to it if the entry is gone).
+  'jimaku.search':     { req: { media: MediaInfo; query?: string; entryId?: number }; res: JimakuFile[] };
   'jimaku.fetch':      { req: { file: JimakuFile; episode?: number | null }; res: Cue[] };
   'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
   'settings.open':     { req: {};                                  res: void };

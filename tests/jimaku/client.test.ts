@@ -22,6 +22,20 @@ describe('searchJimaku', () => {
     expect((f.mock.calls[0][1] as RequestInit).headers).toEqual({ Authorization: 'KEY' });
     expect(f.mock.calls[1][0]).toBe('https://jimaku.cc/api/entries/7/files');
   });
+  it('with a remembered entryId skips the title search', async () => {
+    const f = vi.fn(async (_url: string, _init?: RequestInit) => json([{ name: 'Frieren - 05.srt', url: 'u5', size: 1 }]));
+    vi.stubGlobal('fetch', f);
+    const r = await searchJimaku('KEY', media, undefined, 42);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls[0][0]).toBe('https://jimaku.cc/api/entries/42/files');
+    expect(r[0]).toMatchObject({ entryId: 42, episode: 5 });
+  });
+  it('falls back to the title search when the remembered entry is gone', async () => {
+    const f = vi.fn(async (url: string) => url.includes('/entries/42/') ? json({}, 404)
+      : url.includes('/search') ? json([{ id: 7, name: 'Sousou no Frieren' }]) : json([{ name: 'a - 05.srt', url: 'u', size: 1 }]));
+    vi.stubGlobal('fetch', f);
+    expect((await searchJimaku('KEY', media, undefined, 42))[0]).toMatchObject({ entryId: 7 });
+  });
   it('returns [] when no entry scores >= 0.5', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([{ id: 1, name: 'Naruto' }])));
     expect(await searchJimaku('K', media)).toEqual([]);
