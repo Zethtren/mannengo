@@ -4,6 +4,7 @@ import { crunchyroll } from './crunchyroll';
 import { disney } from './disney';
 import { max } from './max';
 import { netflix } from './netflix';
+import { viki } from './viki';
 import { youtube } from './youtube';
 
 export interface Attachment { dispose(): void; contextComplete: boolean }
@@ -19,7 +20,7 @@ export interface SiteAdapter {
   capturesMedia: boolean;          // true only for youtube
 }
 
-export const SITE_ADAPTERS: SiteAdapter[] = [youtube, netflix, disney, max, crunchyroll];
+export const SITE_ADAPTERS: SiteAdapter[] = [youtube, netflix, disney, max, crunchyroll, viki];
 
 export function pickAdapter(location: Location): SiteAdapter | null {
   return SITE_ADAPTERS.find((a) => a.matches(location)) ?? null;

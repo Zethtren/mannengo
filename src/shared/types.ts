@@ -1,4 +1,4 @@
-export type SiteId = 'youtube' | 'netflix' | 'disney' | 'max' | 'crunchyroll';
+export type SiteId = 'youtube' | 'netflix' | 'disney' | 'max' | 'crunchyroll' | 'viki';
 export interface Cue { start: number; end: number; text: string }           // seconds
 export interface MediaInfo {
   site: SiteId; url: string; showTitle: string;

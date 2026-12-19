@@ -11,7 +11,8 @@
     {
       "matches": [
         "*://*.youtube.com/*", "*://*.netflix.com/*", "*://*.disneyplus.com/*",
-        "*://*.max.com/*", "*://*.hbomax.com/*", "*://*.crunchyroll.com/*"
+        "*://*.max.com/*", "*://*.hbomax.com/*", "*://*.crunchyroll.com/*",
+        "*://*.viki.com/*"
       ],
       "js": ["content.js"],
       "all_frames": true,
@@ -23,7 +24,8 @@
       "resources": ["youtube-main-world.js", "audio-worklet.js", "theme.css", "popup.css"],
       "matches": [
         "*://*.youtube.com/*", "*://*.netflix.com/*", "*://*.disneyplus.com/*",
-        "*://*.max.com/*", "*://*.hbomax.com/*", "*://*.crunchyroll.com/*"
+        "*://*.max.com/*", "*://*.hbomax.com/*", "*://*.crunchyroll.com/*",
+        "*://*.viki.com/*"
       ]
     }
   ],
