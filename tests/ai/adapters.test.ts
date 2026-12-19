@@ -19,7 +19,9 @@ describe('gemini', () => {
     const out = await ADAPTERS.gemini.complete(cfg('gemini', 'https://g.test', 'gm'), prompt, sig);
     expect(out).toBe('{"a":1}');
     const [url, init] = f.mock.calls[0];
-    expect(url).toBe('https://g.test/v1beta/models/gm:generateContent?key=KEY');
+    expect(url).toBe('https://g.test/v1beta/models/gm:generateContent');
+    expect(url).not.toContain('KEY');
+    expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('KEY');
     expect(init.signal).toBe(sig);
     const body = JSON.parse(init.body as string);
     expect(JSON.stringify(body)).toContain('inline_data');
@@ -80,6 +82,21 @@ describe('openai-compatible', () => {
     expect(f.mock.calls[0][0]).toBe('http://localhost:1234/v1/chat/completions');
     expect(f.mock.calls[0][1].body as string).toContain('input_audio');
     expect(ADAPTERS['openai-compatible'].supportsAudio('x')).toBe(false);
+  });
+  it.each([
+    ['https://openrouter.ai/api/v1', 'https://openrouter.ai/api/v1/chat/completions'],
+    ['https://openrouter.ai/api/v1/', 'https://openrouter.ai/api/v1/chat/completions'],
+    ['http://localhost:1234/', 'http://localhost:1234/v1/chat/completions'],
+  ])('normalises base url %s', async (base, want) => {
+    const f = mockFetch({ choices: [{ message: { content: '{}' } }] });
+    await ADAPTERS['openai-compatible'].complete(cfg('openai-compatible', base), prompt, sig);
+    await ADAPTERS.openai.complete(cfg('openai', base), prompt, sig);
+    expect(f.mock.calls[0][0]).toBe(want);
+    expect(f.mock.calls[1][0]).toBe(want);
+  });
+  it('extracts JSON from fenced/prose replies', async () => {
+    mockFetch({ choices: [{ message: { content: 'Here:\n```json\n{"a":1}\n```' } }] });
+    expect(await ADAPTERS['openai-compatible'].complete(cfg('openai-compatible', 'http://l'), prompt, sig)).toBe('{"a":1}');
   });
   it('http errors throw', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 401 })));

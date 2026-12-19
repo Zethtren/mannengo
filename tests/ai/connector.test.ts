@@ -27,9 +27,12 @@ describe('enrich', () => {
     seq('x', JSON.stringify({ nope: 1 }));
     expect(await enrich(cfg, req)).toBeNull();
   });
-  it('null on fetch rejection', async () => {
+  it('null on fetch rejection, with a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     seq(new Error('net'));
     expect(await enrich(cfg, req)).toBeNull();
+    expect(warn).toHaveBeenCalledWith('[kotoba-mine] AI enrich failed', expect.any(Error));
+    warn.mockRestore();
   });
   it('out-of-range senseIndex -> null', async () => {
     seq(JSON.stringify({ ...ok, senseIndex: 99 }));

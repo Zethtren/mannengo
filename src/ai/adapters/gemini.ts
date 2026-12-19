@@ -28,8 +28,8 @@ export const gemini: AiAdapter = {
   async complete(cfg, prompt, signal) {
     const parts: unknown[] = [{ text: prompt.user }];
     if (prompt.audio) parts.push({ inline_data: { mime_type: prompt.audio.mime, data: prompt.audio.base64 } });
-    const url = `${joinUrl(cfg.baseUrl, `/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`)}?key=${encodeURIComponent(cfg.apiKey)}`;
-    const json = await postJson(url, {}, {
+    const url = joinUrl(cfg.baseUrl, `/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`);
+    const json = await postJson(url, { 'x-goog-api-key': cfg.apiKey }, {
       system_instruction: { parts: [{ text: prompt.system }] },
       contents: [{ role: 'user', parts }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: toGeminiSchema(prompt.jsonSchema) },

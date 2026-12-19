@@ -1,12 +1,12 @@
 import type { AiAdapter, BuiltPrompt } from '../connector';
 import type { AiConfig } from '../../shared/types';
-import { joinUrl, postJson } from './http';
+import { extractJson, joinV1Url, postJson } from './http';
 
 /** Shared OpenAI chat-completions wire format. */
 export async function chatComplete(cfg: AiConfig, prompt: BuiltPrompt, signal: AbortSignal, withAudio: boolean): Promise<string> {
   const userContent: unknown[] = [{ type: 'text', text: prompt.user }];
   if (withAudio && prompt.audio) userContent.push({ type: 'input_audio', input_audio: { data: prompt.audio.base64, format: 'wav' } });
-  const json = await postJson(joinUrl(cfg.baseUrl, '/v1/chat/completions'), { Authorization: `Bearer ${cfg.apiKey}` }, {
+  const json = await postJson(joinV1Url(cfg.baseUrl, '/v1/chat/completions'), { Authorization: `Bearer ${cfg.apiKey}` }, {
     model: cfg.model,
     messages: [
       { role: 'system', content: prompt.system },
@@ -16,7 +16,7 @@ export async function chatComplete(cfg: AiConfig, prompt: BuiltPrompt, signal: A
   }, signal);
   const text = json?.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text) throw new Error('Provider returned no content');
-  return text;
+  return extractJson(text); // local models often wrap JSON in fences or prose
 }
 
 export const openaiCompatible: AiAdapter = {

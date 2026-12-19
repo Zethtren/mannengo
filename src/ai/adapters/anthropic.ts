@@ -1,20 +1,8 @@
 import type { AiAdapter } from '../connector';
-import { joinUrl, postJson } from './http';
+import { extractJson, joinUrl, postJson } from './http';
 
-/** First top-level JSON object in the text (tolerates ```json fences and leading prose). */
-export function extractJson(text: string): string {
-  const start = text.indexOf('{');
-  if (start < 0) return text.trim();
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
-    if (c === '"') inStr = true;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return text.slice(start, i + 1);
-  }
-  return text.slice(start).trim();
-}
+export { extractJson };
+
 
 export const anthropic: AiAdapter = {
   id: 'anthropic',

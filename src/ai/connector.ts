@@ -44,7 +44,8 @@ export async function enrich(cfg: AiConfig, req: EnrichRequest): Promise<EnrichR
     const i = result.senseIndex;
     if (i !== null && (i < 0 || i >= total)) result.senseIndex = null;
     return result;
-  } catch {
+  } catch (err) {
+    console.warn('[kotoba-mine] AI enrich failed', err);
     return null;
   } finally {
     clearTimeout(timer);
