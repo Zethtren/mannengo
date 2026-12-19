@@ -9,6 +9,8 @@ import { parseAccents } from '../../scripts/dict/kanjium.mjs';
 // @ts-expect-error plain .mjs build scripts
 import { parseJaWiktionary } from '../../scripts/dict/wiktionary-ja.mjs';
 // @ts-expect-error plain .mjs build scripts
+import { parseJpdbFreq, applyFreq } from '../../scripts/dict/jpdb.mjs';
+// @ts-expect-error plain .mjs build scripts
 import { writeShards, enrichEntries } from '../../scripts/dict/write-shards.mjs';
 import { shardOf, entryChunkOf } from '../../src/shared/dictFormat';
 import type { DictEntry } from '../../src/shared/types';
@@ -86,6 +88,48 @@ describe('enrichEntries joins', () => {
   it('matches pitch for katakana readings via hiragana normalisation', () => {
     const [c] = enrichEntries([mk(3, 'コーヒー', 'コーヒー', [])], new Map([['コーヒー\tこーひー', [3]]]), new Map());
     expect(c.pitch).toEqual([3]);
+  });
+});
+
+describe('JPDB frequency', () => {
+  const rows = [
+    ['行く', 'freq', { reading: 'いく', frequency: { value: 44, displayValue: '44' } }],
+    ['行く', 'freq', { reading: 'いく', frequency: { value: 65, displayValue: '65㋕' } }],
+    ['行う', 'freq', { reading: 'おこなう', frequency: { value: 361, displayValue: '361' } }],
+    ['いく', 'freq', { value: 65, displayValue: '65㋕' }],
+    ['いく', 'freq', { value: 32801, displayValue: '32801㋕' }],
+    ['逝く', 'freq', { reading: 'ゆく', frequency: { value: 9000, displayValue: '9000' } }],
+    ['コーヒー', 'freq', { value: 3296, displayValue: '3296㋕' }],
+    ['珈琲', 'freq', { reading: 'コーヒー', frequency: { value: 50000, displayValue: '50000' } }],
+    ['x', 'pitch', { reading: 'x', pitches: [] }],
+  ];
+  const mk = (id: number, headword: string, reading: string, kanjiForms: string[], kana: string[] = [reading]) => ({
+    id, headword, reading, senses: [], definitionsJa: [], pitch: [], common: true,
+    forms: [...kanjiForms, ...kana], kanjiForms,
+  });
+
+  it('keys reading rows by term+hiragana reading and kana rows by term, keeping the min rank', () => {
+    const m = parseJpdbFreq(rows);
+    expect(m.get('行く\tいく')).toBe(44);
+    expect(m.get('いく')).toBe(65);
+    expect(m.get('珈琲\tこーひー')).toBe(50000);
+    expect(m.has('x\tx')).toBe(false);
+  });
+
+  it('joins kanji entries on spelling+reading and kana entries on bare kana rows only', () => {
+    const m = parseJpdbFreq(rows);
+    const [iku, okonau, kanaIku, coffee, kanjiNoRow] = applyFreq([
+      mk(1, '行く', 'いく', ['行く', '逝く'], ['いく', 'ゆく']),
+      mk(2, '行う', 'おこなう', ['行う']),
+      mk(3, 'いく', 'いく', []),
+      mk(4, 'コーヒー', 'コーヒー', ['珈琲']),     // kana headword (kanji spelling rare)
+      mk(5, '生く', 'いく', ['生く']),              // shares the reading いく, no row of its own
+    ], m);
+    expect(iku.freq).toBe(44);       // 逝く row is reading ゆく, not いく
+    expect(okonau.freq).toBe(361);
+    expect(kanaIku.freq).toBe(65);
+    expect(coffee.freq).toBe(3296);  // bare kana row, not the 珈琲 reading row
+    expect(kanjiNoRow.freq).toBeUndefined(); // bare いく must not leak onto a kanji word
   });
 });
 

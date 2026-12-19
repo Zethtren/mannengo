@@ -62,8 +62,8 @@ function isReadingOnlyMatch(kanaOnly: boolean, e: DictEntry): boolean {
 /**
  * Look up the longest dictionary words at the start of `scanText`.
  * Results are grouped by matchedText, longest first (kana reading-only matches of kanji words
- * after all others, see isReadingOnlyMatch); within a match, groups containing a
- * common entry come first, then fewer deinflection reasons. Each entry appears at most once
+ * after all others, see isReadingOnlyMatch); within a match and tier, see rank (Yomitan order:
+ * fewer deinflection reasons, exact headword match, JPDB frequency, common). Each entry appears at most once
  * (for the longest match it validly belongs to). Returns [] if the scan does not start
  * with Japanese text or nothing matches.
  */
@@ -123,10 +123,24 @@ export async function lookup(scanText: string, loader: ShardLoader, maxLen = 20)
   return [...results, ...weakResults];
 }
 
+/**
+ * Within one matchedText and tier, mirror Yomitan's _sortTermDictionaryEntries: fewer deinflection
+ * reasons, then exact match (deinflected text === headword), then JPDB frequency rank (lower first,
+ * unknown last), then `common`. Entries inside a group use the same order (reasons are shared).
+ */
 function rank(groups: Map<string, LookupResult>): LookupResult[] {
   const sorted = [...groups.values()];
-  for (const g of sorted) g.entries.sort((a, b) => Number(b.common) - Number(a.common));
-  sorted.sort((a, b) =>
-    Number(b.entries[0].common) - Number(a.entries[0].common) || a.reasons.length - b.reasons.length);
+  for (const g of sorted) g.entries.sort((a, b) => compareEntries(g, a, g, b));
+  sorted.sort((a, b) => a.reasons.length - b.reasons.length || compareEntries(a, a.entries[0], b, b.entries[0]));
   return sorted;
+}
+
+const freqOf = (e: DictEntry): number => e.freq ?? Infinity;
+
+function compareEntries(ga: LookupResult, a: DictEntry, gb: LookupResult, b: DictEntry): number {
+  const exact = Number(gb.dictionaryForm === b.headword) - Number(ga.dictionaryForm === a.headword);
+  if (exact) return exact;
+  const fa = freqOf(a), fb = freqOf(b);
+  if (fa !== fb) return fa < fb ? -1 : 1;
+  return Number(b.common) - Number(a.common);
 }
