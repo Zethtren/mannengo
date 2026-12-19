@@ -14,12 +14,19 @@ function fnv1a(s) {
 export const shardOf = (term) => fnv1a(term) % SHARD_COUNT;
 export const entryChunkOf = (id) => id >> 8;
 
+const toHiragana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
 // Join Japanese glosses (by headword) and pitch (by headword+reading) onto entries.
+// Kanji entries join only on kanji spellings; kana forms are used only for kana-only entries,
+// so a kanji entry never inherits an unrelated homophone's gloss.
 export function enrichEntries(entries, accents, jaGlosses) {
   for (const e of entries) {
-    for (const s of [e.headword, ...(e.forms ?? [])]) {
+    const kanji = e.kanjiForms ?? [];
+    const spellings = kanji.length ? [e.headword, ...kanji] : [e.headword, ...(e.forms ?? [])];
+    const reading = toHiragana(e.reading);
+    for (const s of spellings) {
       if (e.definitionsJa.length === 0 && jaGlosses.has(s)) e.definitionsJa = jaGlosses.get(s);
-      if (e.pitch.length === 0 && accents.has(`${s}\t${e.reading}`)) e.pitch = accents.get(`${s}\t${e.reading}`);
+      if (e.pitch.length === 0 && accents.has(`${s}\t${reading}`)) e.pitch = accents.get(`${s}\t${reading}`);
     }
   }
   return entries;
@@ -29,7 +36,7 @@ export function writeShards(entries, outDir) {
   const terms = new Map(); // shard -> Map<term, Set<id>>
   const chunks = new Map(); // chunk -> Record<id, DictEntry>
   for (const e of entries) {
-    const { forms, ...entry } = e;
+    const { forms, kanjiForms, ...entry } = e;
     const chunk = entryChunkOf(e.id);
     if (!chunks.has(chunk)) chunks.set(chunk, {});
     chunks.get(chunk)[e.id] = entry;

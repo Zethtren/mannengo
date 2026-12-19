@@ -34,6 +34,7 @@ export function convertJmdict(json) {
       pitch: [],
       common: kanji.some((k) => k.common) || kana.some((k) => k.common),
       forms,
+      kanjiForms: kanji.map((k) => k.text),
     });
   }
   return out;

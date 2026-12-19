@@ -56,6 +56,23 @@ describe('parseJaWiktionary', () => {
   it('caps at 3 glosses', () => expect(m.get('見る')).toHaveLength(3));
 });
 
+describe('enrichEntries joins', () => {
+  const mk = (id: number, headword: string, reading: string, kanjiForms: string[]) => ({
+    id, headword, reading, senses: [], definitionsJa: [], pitch: [], common: true,
+    forms: [...kanjiForms, reading], kanjiForms,
+  });
+  it('kanji entry does not inherit a homophone kana gloss; kana-only entry does', () => {
+    const ja = new Map([['はし', ['箸のこと。']]]);
+    const [bridge, kanaOnly] = enrichEntries([mk(1, '橋', 'はし', ['橋']), mk(2, 'はし', 'はし', [])], new Map(), ja);
+    expect(bridge.definitionsJa).toEqual([]);
+    expect(kanaOnly.definitionsJa).toEqual(['箸のこと。']);
+  });
+  it('matches pitch for katakana readings via hiragana normalisation', () => {
+    const [c] = enrichEntries([mk(3, 'コーヒー', 'コーヒー', [])], new Map([['コーヒー\tこーひー', [3]]]), new Map());
+    expect(c.pitch).toEqual([3]);
+  });
+});
+
 describe('writeShards', () => {
   it('writes terms shards and entry chunks', () => {
     const e = enrichEntries(
