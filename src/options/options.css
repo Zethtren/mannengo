@@ -14,3 +14,5 @@ button:hover { border-color: var(--ctp-mauve); }
 .banner { background: color-mix(in srgb, var(--ctp-yellow) 14%, var(--ctp-base)); border: 1px solid var(--ctp-yellow); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
 .banner strong { color: var(--ctp-yellow); }
 .origin { background: var(--ctp-surface0); border-radius: 6px; padding: 3px 8px; user-select: all; font-size: 12px; }
+button:disabled { opacity: .5; cursor: default; border-color: var(--ctp-surface1); }
+#saved-summary { color: var(--ctp-subtext0); font-size: 13px; }

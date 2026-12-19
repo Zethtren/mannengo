@@ -12,3 +12,6 @@ button:hover { border-color: var(--ctp-mauve); }
 .pill.ok { color: var(--ctp-green); }
 .pill.bad, .bad { color: var(--ctp-red); }
 a { color: var(--ctp-blue); }
+button.link { background: none; border: none; padding: 2px 0; color: var(--ctp-blue); font-size: 12px; }
+button.link:hover { color: var(--ctp-mauve); text-decoration: underline; }
+.remembered { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 6px 0; padding: 4px 8px; border-radius: 6px; background: var(--ctp-surface0); color: var(--ctp-green); font-size: 12px; }

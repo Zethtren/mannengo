@@ -5,6 +5,7 @@ import { buildFields, buildMedia } from '../anki/fields';
 import { lookup } from '../dictionary/lookup';
 import { fetchShardLoader } from '../dictionary/shardLoader';
 import { braveProvider } from '../imagesearch/brave';
+import { cachedCues } from '../jimaku/cache';
 import { fetchJimakuCues, searchJimaku } from '../jimaku/client';
 import { handle } from '../shared/messaging';
 import { loadSettings } from '../shared/settings';
@@ -51,8 +52,11 @@ handle({
   },
   'mine': (req) => mine(req, deps),
   'mine.context': ({ noteId, context, req }) => lateContext(noteId, context, req, deps),
-  'jimaku.search': async ({ media, query }) => searchJimaku((await loadSettings()).jimakuKey, media, query),
-  'jimaku.fetch': async ({ file, episode }) => fetchJimakuCues((await loadSettings()).jimakuKey, file, file.episode ?? episode ?? null),
+  'jimaku.search': async ({ media, query, entryId }) => searchJimaku((await loadSettings()).jimakuKey, media, query, entryId),
+  'jimaku.fetch': async ({ file, episode }) => {
+    const ep = file.episode ?? episode ?? null;
+    return cachedCues(file, ep, async () => fetchJimakuCues((await loadSettings()).jimakuKey, file, ep));
+  },
   'ai.test': ({ config }) => testConnection(config),
   'settings.open': async () => { await browser.runtime.openOptionsPage(); },
   'tab.id': async (_p, sender) => {

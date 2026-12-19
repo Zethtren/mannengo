@@ -1,20 +1,30 @@
 import type { MediaInfo } from '../shared/types';
 
-export function episodeFromFilename(name: string): number | null {
+// Group 1 = text before the number, group 2 = the episode number, group 3 = an optional "v2" revision.
+const EPISODE_PATTERNS: RegExp[] = [
+  /(S\d{1,2}\s?E)(\d{1,3})(?!\d)()/i,
+  /(第\s*)(\d{1,3})()(?=\s*[話话回])/,
+  /(\bEP?\.?\s?)(\d{1,3})(?!\d|p\b)()/i,
+  /(\s-\s)(\d{1,3})(v\d)?(?=\s|\[|\(|$)/,
+  /(\[)(\d{1,3})(v\d)?(?=\])/,
+  /(_)(\d{1,3})()$/,
+];
+
+/** Where the episode number sits in a filename (`start`/`end` span the digits plus any "v2"). */
+export function episodeSpan(name: string): { episode: number; start: number; end: number } | null {
   const base = name.replace(/\.[A-Za-z0-9]{2,4}$/, '');
-  const pats: RegExp[] = [
-    /S\d{1,2}\s?E(\d{1,3})(?!\d)/i,
-    /第\s*(\d{1,3})\s*[話话回]/,
-    /\bEP?\.?\s?(\d{1,3})(?!\d|p\b)/i,
-    /\s-\s(\d{1,3})(?:v\d)?(?=\s|\[|\(|$)/,
-    /\[(\d{1,3})(?:v\d)?\]/,
-    /_(\d{1,3})$/,
-  ];
-  for (const p of pats) {
+  for (const p of EPISODE_PATTERNS) {
     const m = base.match(p);
-    if (m) return parseInt(m[1], 10);
+    if (m) {
+      const start = m.index! + m[1].length;
+      return { episode: parseInt(m[2], 10), start, end: start + m[2].length + (m[3]?.length ?? 0) };
+    }
   }
   return null;
+}
+
+export function episodeFromFilename(name: string): number | null {
+  return episodeSpan(name)?.episode ?? null;
 }
 
 function tokens(s: string): Set<string> {

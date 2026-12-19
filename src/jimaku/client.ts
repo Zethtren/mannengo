@@ -34,8 +34,16 @@ async function get(key: string, url: string): Promise<Response> {
 
 const extOf = (n: string) => n.toLowerCase().split('.').pop() ?? '';
 
-export async function searchJimaku(key: string, media: MediaInfo, query?: string): Promise<JimakuFile[]> {
+export async function searchJimaku(key: string, media: MediaInfo, query?: string, entryId?: number): Promise<JimakuFile[]> {
   requireKey(key);
+  if (entryId !== undefined) {
+    try {
+      return rankFiles(entryId, (await (await get(key, `${BASE}/entries/${entryId}/files`)).json()) as FileEntry[], media);
+    } catch (e) {
+      if (e instanceof UserFacingError && e.message === BAD_KEY().message) throw e;
+      // Entry removed or unreachable: fall back to the title search.
+    }
+  }
   const q = query ?? media.showTitle;
   const entries = (await (await get(key, `${BASE}/entries/search?anime=true&query=${encodeURIComponent(q)}`)).json()) as Entry[];
   const probe = query ? { ...media, showTitle: query } : media;
@@ -46,8 +54,11 @@ export async function searchJimaku(key: string, media: MediaInfo, query?: string
     if (s >= 0.5 && s > bestScore) { best = e; bestScore = s; }
   }
   if (!best) return [];
-  const files = (await (await get(key, `${BASE}/entries/${best.id}/files`)).json()) as FileEntry[];
-  const entryId = best.id;
+  return rankFiles(best.id, (await (await get(key, `${BASE}/entries/${best.id}/files`)).json()) as FileEntry[], media);
+}
+
+/** This episode first, then srt < ass < vtt < zip, then Jimaku's order. */
+function rankFiles(entryId: number, files: FileEntry[], media: MediaInfo): JimakuFile[] {
   const want = media.episodeNumber ?? null;
   return files
     .map((f, i) => {

@@ -4,6 +4,7 @@ export interface MediaInfo {
   site: SiteId; url: string; showTitle: string;
   episodeTitle?: string; seasonNumber?: number; episodeNumber?: number;
   thumbnailUrl?: string;
+  seriesId?: string;             // site's stable series id when known (Crunchyroll /series/<id>)
 }
 export interface Sense { pos: string[]; glosses: string[]; misc: string[] }
 export interface DictEntry {
