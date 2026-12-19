@@ -14,7 +14,7 @@ const { store, listeners, session } = vi.hoisted(() => {
         changes[k] = { oldValue: store[k], newValue: structuredClone(v) };
         store[k] = structuredClone(v);
       }
-      for (const l of listeners) l(changes, 'session');
+      for (const l of listeners) l(changes, 'local');
     },
   };
   return { store, listeners, session };
@@ -22,7 +22,7 @@ const { store, listeners, session } = vi.hoisted(() => {
 vi.mock('webextension-polyfill', () => ({
   default: {
     storage: {
-      session, local: session,
+      local: session,
       onChanged: { addListener: (l: Listener) => listeners.add(l), removeListener: (l: Listener) => listeners.delete(l) },
     },
     runtime: { getURL: (p: string) => p },
@@ -99,6 +99,7 @@ describe('crunchyroll attach', () => {
     expect(send).toHaveBeenCalledWith('jimaku.search', { media: expect.objectContaining({ episodeNumber: 5 }) });
     expect(state()).toMatchObject({ status: 'ready', selectedIndex: 0, files, offset: 0 });
     expect(cues.at(1.5)?.text).toBe('a.srt');
+    expect(send).toHaveBeenCalledWith('jimaku.fetch', { file: files[0], episode: 5 });
 
     await session.set({ [key]: { ...state(), selectedIndex: 1, offset: 2 } });
     await wait(10);

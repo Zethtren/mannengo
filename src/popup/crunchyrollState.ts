@@ -17,15 +17,13 @@ export interface CrunchyrollState {
 
 export const crunchyrollKey = (tabId: number): string => `km:crunchyroll:${tabId}`;
 
-// storage.session may be missing in some Safari versions; fall back to storage.local with the same key.
-// Both sides must use these helpers so they agree on the area (listen to onChanged with stateChangeAreaName()).
+// Always storage.local: storage.session is not reliably visible to content scripts in Safari,
+// so the popup and content script could end up in different areas. The background removes the
+// key when the tab closes. Both sides must use these helpers (onChanged area: STATE_AREA).
 type Area = Pick<browser.Storage.StorageArea, 'get' | 'set'>;
+export const STATE_AREA = 'local' as const;
 export function stateArea(): Area {
-  const b = browser.storage as unknown as { session?: Area; local: Area };
-  return b.session ?? b.local;
-}
-export function stateChangeAreaName(): 'session' | 'local' {
-  return (browser.storage as unknown as { session?: unknown }).session ? 'session' : 'local';
+  return browser.storage.local;
 }
 
 export async function readCrunchyrollState(tabId: number): Promise<CrunchyrollState | undefined> {

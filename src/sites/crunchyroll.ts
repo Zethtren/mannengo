@@ -1,7 +1,7 @@
 import browser from 'webextension-polyfill';
 import { findThumbnail } from '../media/thumbnail';
 import {
-  crunchyrollKey, stateArea, stateChangeAreaName, type CrunchyrollState,
+  crunchyrollKey, STATE_AREA, stateArea, type CrunchyrollState,
 } from '../popup/crunchyrollState';
 import { send } from '../shared/messaging';
 import type { CueStore } from '../subtitles/cueStore';
@@ -140,12 +140,13 @@ export const crunchyroll: SiteAdapter = {
     const load = async (file: JimakuFile | undefined) => {
       if (!file) return;
       const seq = ++loadSeq;
-      const cues = await send('jimaku.fetch', { file });
+      // Episode fallback for files whose name carries no episode number.
+      const cues = await send('jimaku.fetch', { file, episode: state.media?.episodeNumber ?? null });
       if (live && seq === loadSeq) store.set(cues);
     };
 
     const onChanged = (changes: Record<string, browser.Storage.StorageChange>, area: string) => {
-      if (!live || !key || area !== stateChangeAreaName() || !changes[key]) return;
+      if (!live || !key || area !== STATE_AREA || !changes[key]) return;
       const next = changes[key].newValue as CrunchyrollState | undefined;
       if (!next) return;
       const prev = state;

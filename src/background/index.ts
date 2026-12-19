@@ -8,6 +8,7 @@ import { braveProvider } from '../imagesearch/brave';
 import { fetchJimakuCues, searchJimaku } from '../jimaku/client';
 import { handle } from '../shared/messaging';
 import { loadSettings } from '../shared/settings';
+import { crunchyrollKey } from '../popup/crunchyrollState';
 import { UserFacingError } from '../shared/types';
 import { cachedOnce, lateContext, mine, type MineDeps } from './mine';
 
@@ -23,6 +24,12 @@ const deps: MineDeps = {
   enrich,
   searchImages: (key, q) => braveProvider.search(key, q),
 };
+
+// Per-tab Crunchyroll subtitle state lives in storage.local; drop it when the tab goes away.
+// (tabs.onRemoved needs no "tabs" permission.)
+browser.tabs.onRemoved.addListener((tabId) => {
+  browser.storage.local.remove(crunchyrollKey(tabId)).catch((e) => console.warn('[kotoba-mine] clear tab state', e));
+});
 
 // Registered synchronously at top level so Safari can wake the worker for messages.
 handle({

@@ -1,6 +1,6 @@
 import browser from 'webextension-polyfill';
 import { send } from '../shared/messaging';
-import { crunchyrollKey, stateChangeAreaName, readCrunchyrollState, writeCrunchyrollState, type CrunchyrollState } from './crunchyrollState';
+import { crunchyrollKey, STATE_AREA, readCrunchyrollState, writeCrunchyrollState, type CrunchyrollState } from './crunchyrollState';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -48,7 +48,7 @@ function crunchyrollView(tabId: number, initial: CrunchyrollState | undefined): 
   query.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') void run(); });
   const key = crunchyrollKey(tabId);
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === stateChangeAreaName() && changes[key]) { state = changes[key].newValue as CrunchyrollState; render(); }
+    if (area === STATE_AREA && changes[key]) { state = changes[key].newValue as CrunchyrollState; render(); }
   });
   function render() {
     const current = state.files[state.selectedIndex];

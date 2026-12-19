@@ -7,7 +7,7 @@ vi.mock('webextension-polyfill', () => ({
     tabs: { query: async () => [{ id: 7, url: 'https://www.crunchyroll.com/watch/x' }] },
     runtime: { openOptionsPage: async () => {} },
     storage: {
-      session: {
+      local: {
         get: async (k: string) => (store.has(k) ? { [k]: structuredClone(store.get(k)) } : {}),
         set: async (o: Record<string, unknown>) => { for (const [k, v] of Object.entries(o)) store.set(k, structuredClone(v)); },
       },
@@ -41,7 +41,7 @@ describe('toolbar popup (crunchyroll)', () => {
     const root = await mount();
     const next = { files: [file], selectedIndex: 0, offset: 0, status: 'ready' };
     store.set(KEY, next);
-    listeners.forEach((l) => l({ [KEY]: { newValue: next } }, 'session'));
+    listeners.forEach((l) => l({ [KEY]: { newValue: next } }, 'local'));
     root.querySelector<HTMLButtonElement>('#offset-plus')!.click();
     await flush();
     expect(store.get(KEY)).toMatchObject({ files: [file], status: 'ready', offset: 0.5 });
@@ -61,5 +61,14 @@ describe('toolbar popup (crunchyroll)', () => {
     root.querySelector<HTMLButtonElement>('#offset-plus')!.click();
     await flush();
     expect(root.querySelector<HTMLInputElement>('#search-query')!.value).toBe('frieren');
+  });
+
+  it('follows storage.local changes only (same area as the content script)', async () => {
+    const root = await mount();
+    const ready = { files: [file], selectedIndex: 0, offset: 0, status: 'ready' };
+    listeners.forEach((l) => l({ [KEY]: { newValue: ready } }, 'session'));
+    expect(root.querySelector('#current-file')!.textContent).toBe('Loading subtitles…');
+    listeners.forEach((l) => l({ [KEY]: { newValue: ready } }, 'local'));
+    expect(root.querySelector('#current-file')!.textContent).toBe('ep1.srt');
   });
 });
