@@ -11,3 +11,6 @@ button:hover { border-color: var(--ctp-mauve); }
 .pill.ok, .result.ok { color: var(--ctp-green); }
 .pill.bad, .result.bad { color: var(--ctp-red); }
 .fix { color: var(--ctp-peach); }
+.banner { background: color-mix(in srgb, var(--ctp-yellow) 14%, var(--ctp-base)); border: 1px solid var(--ctp-yellow); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; }
+.banner strong { color: var(--ctp-yellow); }
+.origin { background: var(--ctp-surface0); border-radius: 6px; padding: 3px 8px; user-select: all; font-size: 12px; }

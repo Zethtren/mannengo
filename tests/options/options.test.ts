@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Settings } from '../../src/shared/settings';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
 
-vi.mock('webextension-polyfill', () => ({ default: { storage: { local: {}, onChanged: {} } } }));
+const permissions = vi.hoisted(() => ({ contains: undefined as undefined | ((p: unknown) => Promise<boolean>) }));
+vi.mock('webextension-polyfill', () => ({ default: { storage: { local: {}, onChanged: {} }, permissions } }));
 const send = vi.fn();
 const saveSettings = vi.fn(async (p: Partial<Settings>) => ({ ...DEFAULT_SETTINGS, ...p }));
 let current: Settings = structuredClone(DEFAULT_SETTINGS);
@@ -80,5 +81,23 @@ describe('options page', () => {
     root.querySelector<HTMLButtonElement>('#ai-test')!.click();
     await flush();
     expect(root.querySelector('#ai-result')!.textContent).toMatch(/ok.*audio: yes/);
+  });
+
+  it('warns when Safari has not granted access to every website', async () => {
+    permissions.contains = vi.fn(async () => false);
+    let root = await mount();
+    expect(permissions.contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+    expect(root.querySelector('#host-permission-warning')?.textContent).toContain('Safari → Settings → Extensions → Kotoba Mine');
+    permissions.contains = vi.fn(async () => true);
+    root = await mount();
+    expect(root.querySelector('#host-permission-warning')).toBeNull();
+    permissions.contains = undefined; // API missing: no banner, no crash
+    root = await mount();
+    expect(root.querySelector('#host-permission-warning')).toBeNull();
+  });
+
+  it('shows the extension origin for webCorsOriginList', async () => {
+    const root = await mount();
+    expect(root.querySelector('#ext-origin')!.textContent).toBe(location.origin);
   });
 });

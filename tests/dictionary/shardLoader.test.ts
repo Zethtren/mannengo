@@ -54,4 +54,13 @@ describe('fetchShardLoader', () => {
     expect(await loader.entries(0)).toEqual({ 2: { id: 2 } });
     expect(f).toHaveBeenCalledTimes(3);
   });
+  it('warns once when term shards are missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubFetch(() => new Response('', { status: 404 }));
+    const loader = fetchShardLoader('b/');
+    await loader.terms(1); await loader.terms(2); await loader.entries(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('terms/1.json');
+    warn.mockRestore();
+  });
 });

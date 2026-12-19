@@ -33,13 +33,21 @@ class Lru<V> {
 /**
  * Loads shards over fetch. `baseUrl` is the dict directory, normally
  * `browser.runtime.getURL('dict/')`. Keeps the 64 most recently used term shards
- * and the 64 most recently used entry chunks. A missing (404) file is treated as empty.
+ * and the 64 most recently used entry chunks. A missing (404) file is treated as empty; a missing
+ * terms shard (a full build writes all of them) logs one warning per loader.
  */
 export function fetchShardLoader(baseUrl: string): ShardLoader {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  let warned = false;
   const getJson = async <T>(path: string): Promise<T> => {
     const res = await fetch(base + path);
-    if (res.status === 404) return {} as T;
+    if (res.status === 404) {
+      if (!warned && path.startsWith('terms/')) {
+        warned = true;
+        console.warn(`[kotoba-mine] dictionary shard ${path} is missing: the dictionary is not built or incomplete (run npm run build:dict, then rebuild)`);
+      }
+      return {} as T;
+    }
     if (!res.ok) throw new Error(`Dictionary file ${path} failed to load (HTTP ${res.status})`);
     return (await res.json()) as T;
   };

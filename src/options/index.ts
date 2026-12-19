@@ -1,3 +1,4 @@
+import browser from 'webextension-polyfill';
 import { ADAPTERS } from '../ai/adapters';
 import { loadSettings, saveSettings, type Settings } from '../shared/settings';
 import { send } from '../shared/messaging';
@@ -15,6 +16,13 @@ const row = (label: string, control: HTMLElement, id?: string) => {
   return r;
 };
 const msg = (e: unknown) => (e instanceof Error ? e.message + ((e as { fix?: string }).fix ? ` ${(e as { fix?: string }).fix}` : '') : String(e));
+
+/** Safari grants host access per site unless the user picks "Always Allow on Every Website". */
+async function hasAllSitesAccess(): Promise<boolean> {
+  const perms = (browser as unknown as { permissions?: { contains?: (p: { origins: string[] }) => Promise<boolean> } }).permissions;
+  if (typeof perms?.contains !== 'function') return true; // can't tell: don't nag
+  try { return await perms.contains({ origins: ['<all_urls>'] }); } catch { return true; }
+}
 
 export async function initOptions(root: HTMLElement): Promise<void> {
   const s: Settings = await loadSettings();
@@ -59,7 +67,10 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   let savedDeck = s.deck;
   onChange(deck, () => { if (deck.value) { savedDeck = deck.value; void saveSettings({ deck: deck.value }); } });
   refresh.addEventListener('click', () => void refreshAnki());
-  section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh);
+  // AnkiConnect must list this exact origin in webCorsOriginList.
+  const origin = el('code', { id: 'ext-origin', class: 'origin' }, location.origin);
+  section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh,
+    el('div', { class: 'row' }, el('span', {}, 'Extension origin (add to AnkiConnect webCorsOriginList)'), origin));
 
   // 2. Subtitles
   const jimaku = input('jimaku-key', 'password', s.jimakuKey);
@@ -139,6 +150,12 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   onChange(imgOn, saveImg); onChange(brave, saveImg);
   section('Image search', row('Enable image search', imgOn), row('Brave API key', brave));
 
+  if (!(await hasAllSitesAccess())) {
+    root.prepend(el('div', { id: 'host-permission-warning', class: 'banner', role: 'alert' },
+      el('strong', {}, 'Kotoba Mine cannot run on video sites yet. '),
+      'Safari → Settings → Extensions → Kotoba Mine → Edit Websites… → set "Other Websites" to Allow ',
+      '(or choose "Always Allow on Every Website" when Safari asks), then reload the video page.'));
+  }
   await refreshAnki();
 }
 

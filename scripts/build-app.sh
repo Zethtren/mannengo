@@ -6,6 +6,12 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 DERIVED="$PWD/app/build"
 
+if [ ! -f data/dict/meta.json ]; then
+  echo "error: data/dict/meta.json is missing - the dictionary has not been built." >&2
+  echo "       run npm run build:dict first, then re-run scripts/build-app.sh" >&2
+  exit 1
+fi
+
 npm run build
 
 xcodebuild -project "app/Kotoba Mine/Kotoba Mine.xcodeproj" \
