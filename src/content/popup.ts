@@ -117,7 +117,7 @@ export class Popup {
   isOpen(): boolean { return this.element !== null; }
 
   open(results: LookupResult[], anchor: DOMRect, handlers: PopupHandlers): void {
-    this.close();
+    this.teardown(); // replacing content is not a close: don't fire onClose
     const gen = ++this.generation;
     const popup = el('div', 'km-popup');
     popup.setAttribute('role', 'dialog');
@@ -142,14 +142,20 @@ export class Popup {
   }
 
   close(): void {
-    if (!this.element) return;
+    if (!this.teardown()) return;
+    this.onClose?.();
+  }
+
+  /** Remove the popup and its listeners; returns whether one was open. */
+  private teardown(): boolean {
+    if (!this.element) return false;
     this.generation++;
     this.element.remove();
     this.element = null;
     document.removeEventListener('keydown', this.onKeyDown, true);
     document.removeEventListener('mousedown', this.onDocMouseDown, true);
     this.root.removeEventListener('mousedown', this.onRootMouseDown as EventListener);
-    this.onClose?.();
+    return true;
   }
 
   private readonly onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') this.close(); };

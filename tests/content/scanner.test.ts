@@ -113,6 +113,30 @@ describe('Scanner', () => {
     sendMessage.mockResolvedValue({ ok: true, value: [] });
   });
 
+  it('with onClose wired to reset(), re-opening the popup does not cause same-glyph re-lookups', async () => {
+    const e = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [], common: false };
+    const hit: LookupResult = { matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [e] };
+    sendMessage.mockResolvedValue({ ok: true, value: [hit] });
+    const { overlay, popup } = setup();
+    overlay.show({ start: 0, end: 1, text: '猫' });
+    const node = firstText(overlay.element);
+    const scanner = new Scanner(overlay, {
+      modifier: 'Shift', caretFromPoint: () => ({ node, offset: 0 }),
+      onHit: (h) => popup.open(h.results, h.rect, { onAdd: async () => {}, existingCount: async () => 0 }),
+    });
+    popup.onClose = () => scanner.reset();
+    popup.open([hit], new DOMRect(), { onAdd: async () => {}, existingCount: async () => 0 }); // already open
+    const move = () => overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, shiftKey: true, bubbles: true }));
+    move(); await wait(80);
+    move(); await wait(80);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(popup.isOpen()).toBe(true);
+    popup.close();
+    move(); await wait(80);
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    sendMessage.mockResolvedValue({ ok: true, value: [] });
+  });
+
   it('calls onHit with results and the current cue when lookup finds something', async () => {
     const hit: LookupResult = { matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [] };
     sendMessage.mockResolvedValueOnce({ ok: true, value: [hit] });
