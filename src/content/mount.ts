@@ -8,8 +8,13 @@ export interface Mounted { root: ShadowRoot; host: HTMLElement; dispose(): void 
 async function injectStyles(root: ShadowRoot): Promise<void> {
   const texts = await Promise.all(STYLESHEETS.map(async (f) => {
     try {
-      const res = await fetch(browser.runtime.getURL(f));
-      return res.ok ? await res.text() : '';
+      const url = browser.runtime.getURL(f);
+      const res = await fetch(url);
+      if (!res.ok) {
+        console.warn(`[kotoba-mine] stylesheet ${url} failed: HTTP ${res.status}`);
+        return '';
+      }
+      return await res.text();
     } catch (e) {
       console.warn(`[kotoba-mine] could not load ${f}`, e);
       return '';
@@ -54,10 +59,16 @@ export function mountRoot(video: HTMLVideoElement): Mounted {
     host.style.height = `${r.height}px`;
   };
 
+  let warnedReplaced = false;
   const reparent = () => {
     const fs = fullscreenElement();
-    // A fullscreened <video> can't hold children; fall back to body (native controls only then).
-    const parent = fs && !(fs instanceof HTMLVideoElement) ? fs : document.body;
+    // A fullscreened replaced element (<video>, <iframe>, <canvas>) can't hold children; fall back to body.
+    const replaced = !!fs && /^(VIDEO|IFRAME|CANVAS)$/.test(fs.tagName);
+    if (replaced && !warnedReplaced) {
+      warnedReplaced = true;
+      console.warn(`[kotoba-mine] fullscreen element is a <${fs!.tagName.toLowerCase()}>; the overlay can't render inside it.`);
+    }
+    const parent = fs && !replaced ? fs : document.body;
     if (host.parentNode !== parent) parent.appendChild(host);
     place();
   };

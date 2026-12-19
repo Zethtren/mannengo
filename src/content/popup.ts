@@ -109,6 +109,8 @@ export function furigana(headword: string, reading: string): DocumentFragment {
 export class Popup {
   private element: HTMLElement | null = null;
   private generation = 0;
+  /** Called after the popup closes (wire to `scanner.reset()` so re-hovering reopens it). */
+  onClose: (() => void) | null = null;
 
   constructor(private readonly root: ShadowRoot) {}
 
@@ -147,6 +149,7 @@ export class Popup {
     document.removeEventListener('keydown', this.onKeyDown, true);
     document.removeEventListener('mousedown', this.onDocMouseDown, true);
     this.root.removeEventListener('mousedown', this.onRootMouseDown as EventListener);
+    this.onClose?.();
   }
 
   private readonly onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') this.close(); };

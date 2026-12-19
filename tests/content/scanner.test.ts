@@ -80,6 +80,39 @@ describe('Scanner', () => {
     });
   }
 
+  it('looks up a shadow-root selection via getComposedRanges when toString() is empty', async () => {
+    const { root, overlay } = setup();
+    overlay.show({ start: 0, end: 1, text: '猫が好きです' });
+    const node = firstText(overlay.element);
+    const getComposedRanges = vi.fn((_o: unknown) => [{ startContainer: node, startOffset: 2, endContainer: node, endOffset: 4, collapsed: false }]);
+    const sel = { toString: () => '', rangeCount: 0, getComposedRanges };
+    const spy = vi.spyOn(document, 'getSelection').mockReturnValue(sel as unknown as Selection);
+    new Scanner(overlay, { modifier: 'Shift', onHit: vi.fn() });
+    overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await wait(10);
+    spy.mockRestore();
+    expect(getComposedRanges).toHaveBeenCalledWith({ shadowRoots: [root] });
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'lookup', payload: { text: '好き' } });
+  });
+
+  it('reset() lets a re-hover of the same glyph look up again', async () => {
+    const hit: LookupResult = { matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [] };
+    sendMessage.mockResolvedValue({ ok: true, value: [hit] });
+    const { overlay } = setup();
+    overlay.show({ start: 0, end: 1, text: '猫' });
+    const node = firstText(overlay.element);
+    const onHit = vi.fn();
+    const scanner = new Scanner(overlay, { modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
+    const move = () => overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, shiftKey: true, bubbles: true }));
+    move(); await wait(80);
+    move(); await wait(80);
+    expect(onHit).toHaveBeenCalledTimes(1);
+    scanner.reset();
+    move(); await wait(80);
+    expect(onHit).toHaveBeenCalledTimes(2);
+    sendMessage.mockResolvedValue({ ok: true, value: [] });
+  });
+
   it('calls onHit with results and the current cue when lookup finds something', async () => {
     const hit: LookupResult = { matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [] };
     sendMessage.mockResolvedValueOnce({ ok: true, value: [hit] });

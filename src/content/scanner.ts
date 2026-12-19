@@ -181,19 +181,80 @@ export class Scanner {
     void this.lookup(hit.text, cue, (results) => this.rangeRect(hit.node, hit.offset, results[0].matchedText.length));
   }
 
+  /** Clear the "same glyph" memo, e.g. when the popup closes, so re-hovering reopens it. */
+  reset(): void { this.lastKey = ''; }
+
   private readonly onMouseUp = () => {
     const cue = this.overlay.cue;
     if (!cue) return;
-    const sel = (this.root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? document.getSelection();
-    const text = sel?.toString().trim() ?? '';
-    if (!text) return;
-    void this.lookup(text, cue, () => {
+    const picked = this.composedSelection() ?? this.legacySelection();
+    if (!picked || !picked.text) return;
+    void this.lookup(picked.text, cue, () => {
       try {
-        if (sel && sel.rangeCount) return sel.getRangeAt(0).getBoundingClientRect();
+        const r = picked.rect();
+        if (r) return r;
       } catch { /* fall through */ }
       return this.el.getBoundingClientRect();
     });
   };
+
+  /**
+   * WebKit hides selections inside (closed) shadow roots from Selection.toString(); Safari 17+
+   * exposes them via getComposedRanges. Supports the dictionary form and the older positional form.
+   */
+  private composedSelection(): { text: string; rect(): DOMRect | null } | null {
+    type Composed = Selection & { getComposedRanges?: (...a: unknown[]) => StaticRange[] };
+    const sel = document.getSelection() as Composed | null;
+    if (!sel || typeof sel.getComposedRanges !== 'function') return null;
+    let ranges: StaticRange[] = [];
+    try {
+      ranges = sel.getComposedRanges({ shadowRoots: [this.root] });
+    } catch {
+      try { ranges = sel.getComposedRanges(this.root); } catch { return null; }
+    }
+    const sr = ranges?.[0];
+    if (!sr || sr.collapsed || !this.el.contains(sr.startContainer) || !this.el.contains(sr.endContainer)) return null;
+    const text = this.textBetween(sr).trim();
+    if (!text) return null;
+    return {
+      text,
+      rect: () => {
+        const r = document.createRange();
+        r.setStart(sr.startContainer, sr.startOffset);
+        r.setEnd(sr.endContainer, sr.endOffset);
+        return r.getBoundingClientRect();
+      },
+    };
+  }
+
+  private textBetween(sr: StaticRange): string {
+    const nodes: Text[] = [];
+    const w = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n as Text);
+    const si = nodes.indexOf(sr.startContainer as Text), ei = nodes.indexOf(sr.endContainer as Text);
+    if (si < 0 || ei < 0) {
+      // Element-boundary endpoints: let a live Range do the walking.
+      try {
+        const r = document.createRange();
+        r.setStart(sr.startContainer, sr.startOffset);
+        r.setEnd(sr.endContainer, sr.endOffset);
+        return r.toString();
+      } catch { return ''; }
+    }
+    let out = '';
+    for (let i = si; i <= ei; i++) {
+      const d = nodes[i].data;
+      out += d.slice(i === si ? sr.startOffset : 0, i === ei ? sr.endOffset : d.length);
+    }
+    return out;
+  }
+
+  private legacySelection(): { text: string; rect(): DOMRect | null } | null {
+    const sel = (this.root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? document.getSelection();
+    const text = sel?.toString().trim() ?? '';
+    if (!text) return null;
+    return { text, rect: () => (sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null) };
+  }
 
   private async lookup(text: string, cue: Cue, rectFor: (results: LookupResult[]) => DOMRect): Promise<void> {
     const seq = ++this.seq;
