@@ -21,4 +21,15 @@ xcodebuild -project "app/Kotoba Mine/Kotoba Mine.xcodeproj" \
   build
 
 APP="$DERIVED/Build/Products/Debug/Kotoba Mine.app"
+APPEX="$APP/Contents/PlugIns/Kotoba Mine Extension.appex"
+
+# The extension's resources are synced by a script phase Xcode doesn't track, so on incremental
+# builds (e.g. only the dictionary changed) Xcode skips re-signing and the signature no longer
+# matches the files. Safari then silently drops the extension. Always re-sign, inside out,
+# keeping the entitlements (sandbox) Xcode applied, and refuse to finish with a broken signature.
+SIGN=(codesign --force --sign - --preserve-metadata=identifier,entitlements,flags)
+"${SIGN[@]}" "$APPEX"
+"${SIGN[@]}" "$APP"
+codesign --verify --deep --strict "$APP" || { echo "error: code signature invalid" >&2; exit 1; }
+
 echo "Built app: $APP"
