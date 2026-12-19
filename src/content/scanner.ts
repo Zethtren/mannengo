@@ -1,0 +1,221 @@
+// Text scanning approach adapted from Yomitan (GPL-3.0, github.com/yomidevs/yomitan):
+// ext/js/language/text-scanner.js + ext/js/dom/document-util.js — caret-from-point, then read
+// forward a bounded number of characters, verifying the caret actually sits on the hovered glyph.
+import { send } from '../shared/messaging';
+import type { Settings } from '../shared/settings';
+import type { Cue, LookupResult } from '../shared/types';
+import type { Overlay } from './overlay';
+
+export interface Caret { node: Node; offset: number }
+export type CaretFromPoint = (x: number, y: number, root: ShadowRoot | Document) => Caret | null;
+export interface ScanHit { text: string; node: Text; offset: number }
+
+const THROTTLE_MS = 50;
+const OVERLAY_SELECTOR = '[data-km-overlay]';
+
+function overlayTextNodes(root: ShadowRoot | Document): { container: Element; nodes: Text[] } | null {
+  const container = root.querySelector(OVERLAY_SELECTOR);
+  if (!container) return null;
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+  return { container, nodes };
+}
+
+function rectContains(r: DOMRect, x: number, y: number): boolean {
+  return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
+function charRect(node: Text, offset: number): DOMRect | null {
+  if (offset < 0 || offset >= node.length) return null;
+  try {
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.setEnd(node, offset + 1);
+    return range.getBoundingClientRect();
+  } catch {
+    return null;
+  }
+}
+
+/** Default caret lookup: native APIs when they reach into our shadow root, else glyph hit-testing. */
+export const defaultCaretFromPoint: CaretFromPoint = (x, y, root) => {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number, o?: { shadowRoots?: ShadowRoot[] }) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  const native: Caret[] = [];
+  try {
+    const p = typeof doc.caretPositionFromPoint === 'function'
+      ? doc.caretPositionFromPoint(x, y, root instanceof Document ? undefined : { shadowRoots: [root] })
+      : null;
+    if (p) native.push({ node: p.offsetNode, offset: p.offset });
+  } catch { /* unsupported signature */ }
+  try {
+    const r = typeof doc.caretRangeFromPoint === 'function' ? doc.caretRangeFromPoint(x, y) : null;
+    if (r) native.push({ node: r.startContainer, offset: r.startOffset });
+  } catch { /* ignore */ }
+  for (const c of native) {
+    if (c.node.nodeType !== Node.TEXT_NODE) continue;
+    // Carets land between glyphs; when over the right half of a glyph they point past it (Yomitan does the same check).
+    for (const off of [c.offset, c.offset - 1]) {
+      const r = charRect(c.node as Text, off);
+      if (r && rectContains(r, x, y)) return { node: c.node, offset: off };
+    }
+  }
+  // Fallback: hit-test each glyph of the (short) subtitle. Works in closed shadow roots.
+  const found = overlayTextNodes(root);
+  if (!found) return null;
+  for (const node of found.nodes) {
+    for (let i = 0; i < node.length; i++) {
+      const r = charRect(node, i);
+      if (r && rectContains(r, x, y)) return { node, offset: i };
+    }
+  }
+  return null;
+};
+
+export function scanTextAt(
+  root: ShadowRoot | Document, x: number, y: number, maxLen = 20,
+  caretFromPoint: CaretFromPoint = defaultCaretFromPoint,
+): ScanHit | null {
+  let caret: Caret | null;
+  try {
+    caret = caretFromPoint(x, y, root);
+  } catch {
+    return null;
+  }
+  if (!caret || caret.node.nodeType !== Node.TEXT_NODE) return null;
+  const found = overlayTextNodes(root);
+  if (!found) return null;
+  const node = caret.node as Text;
+  const index = found.nodes.indexOf(node);
+  if (index < 0 || caret.offset < 0 || caret.offset >= node.length) return null;
+  let text = '';
+  for (let i = index; i < found.nodes.length && text.length < maxLen; i++) {
+    text += i === index ? node.data.slice(caret.offset) : found.nodes[i].data;
+  }
+  const nl = text.indexOf('\n');
+  if (nl >= 0) text = text.slice(0, nl);
+  text = text.slice(0, maxLen);
+  if (!text || /^\s/.test(text)) return null;
+  return { text, node, offset: caret.offset };
+}
+
+const MODIFIER_PROP = { Shift: 'shiftKey', Alt: 'altKey', Control: 'ctrlKey', Meta: 'metaKey' } as const;
+
+export interface ScannerOptions {
+  modifier: Settings['scanModifier'];
+  onHit(hit: { results: LookupResult[]; rect: DOMRect; cue: Cue }): void;
+  caretFromPoint?: CaretFromPoint;
+}
+
+export class Scanner {
+  private modifier: Settings['scanModifier'];
+  private pending: { x: number; y: number } | null = null;
+  private pointer: { x: number; y: number } | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private lastScanAt = -Infinity;
+  private lastKey = '';
+  private seq = 0;
+  private readonly root: ShadowRoot;
+  private readonly el: HTMLElement;
+
+  constructor(private readonly overlay: Overlay, private readonly opts: ScannerOptions) {
+    this.modifier = opts.modifier;
+    this.root = overlay.root;
+    this.el = overlay.element;
+    this.el.addEventListener('mousemove', this.onMove);
+    this.el.addEventListener('mouseleave', this.onLeave);
+    this.el.addEventListener('mouseup', this.onMouseUp);
+    document.addEventListener('keydown', this.onKeyDown, true);
+  }
+
+  setModifier(m: Settings['scanModifier']): void { this.modifier = m; }
+
+  dispose(): void {
+    this.el.removeEventListener('mousemove', this.onMove);
+    this.el.removeEventListener('mouseleave', this.onLeave);
+    this.el.removeEventListener('mouseup', this.onMouseUp);
+    document.removeEventListener('keydown', this.onKeyDown, true);
+    if (this.timer) clearTimeout(this.timer);
+    this.seq++;
+  }
+
+  private readonly onMove = (e: MouseEvent) => {
+    this.pointer = { x: e.clientX, y: e.clientY };
+    if (!e[MODIFIER_PROP[this.modifier]]) { this.lastKey = ''; return; }
+    this.schedule(this.pointer);
+  };
+
+  private readonly onLeave = () => { this.pointer = null; this.lastKey = ''; };
+
+  /** Pressing the modifier while already hovering scans without needing to move the mouse. */
+  private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== this.modifier || !this.pointer || e.repeat) return;
+    this.lastKey = '';
+    this.schedule(this.pointer);
+  };
+
+  private schedule(p: { x: number; y: number }): void {
+    this.pending = p;
+    if (this.timer) return;
+    const delay = Math.max(0, THROTTLE_MS - (Date.now() - this.lastScanAt));
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.lastScanAt = Date.now();
+      const q = this.pending;
+      this.pending = null;
+      if (q) this.scan(q.x, q.y);
+    }, delay);
+  }
+
+  private scan(x: number, y: number): void {
+    const cue = this.overlay.cue;
+    if (!cue) return;
+    const hit = scanTextAt(this.root, x, y, 20, this.opts.caretFromPoint);
+    if (!hit) return;
+    const key = `${hit.offset}\u0000${hit.text}`;
+    if (key === this.lastKey) return; // still on the same glyph
+    this.lastKey = key;
+    void this.lookup(hit.text, cue, (results) => this.rangeRect(hit.node, hit.offset, results[0].matchedText.length));
+  }
+
+  private readonly onMouseUp = () => {
+    const cue = this.overlay.cue;
+    if (!cue) return;
+    const sel = (this.root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? document.getSelection();
+    const text = sel?.toString().trim() ?? '';
+    if (!text) return;
+    void this.lookup(text, cue, () => {
+      try {
+        if (sel && sel.rangeCount) return sel.getRangeAt(0).getBoundingClientRect();
+      } catch { /* fall through */ }
+      return this.el.getBoundingClientRect();
+    });
+  };
+
+  private async lookup(text: string, cue: Cue, rectFor: (results: LookupResult[]) => DOMRect): Promise<void> {
+    const seq = ++this.seq;
+    let results: LookupResult[];
+    try {
+      results = await send('lookup', { text });
+    } catch (e) {
+      console.warn('[kotoba-mine] lookup failed', e);
+      return;
+    }
+    if (seq !== this.seq || !results.length) return; // stale, or nothing found: no popup at all
+    this.opts.onHit({ results, rect: rectFor(results), cue });
+  }
+
+  private rangeRect(node: Text, offset: number, len: number): DOMRect {
+    try {
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.setEnd(node, Math.min(node.length, offset + Math.max(1, len)));
+      return range.getBoundingClientRect();
+    } catch {
+      return this.el.getBoundingClientRect();
+    }
+  }
+}
