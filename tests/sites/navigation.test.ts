@@ -129,6 +129,47 @@ describe('startSite (content wiring)', () => {
     expect(paused).toBe(false);
   });
 
+  it('resumeOnLeave: moving the mouse off subtitle/popup closes the popup and resumes', async () => {
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });
+    let paused = false;
+    Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+    video.pause = () => { paused = true; };
+    video.play = async () => { paused = false; };
+    ctrl = startSite(fakeAdapter([{ start: 4.5, end: 6, text: '猫が好き' }]), { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
+    await ctrl.ready;
+    const cue = ctrl.store.at(5)!;
+    const entry = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [1], common: true };
+    ctrl.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 10, 10), cue });
+    expect(paused).toBe(true);
+    const host = document.querySelector('kotoba-mine-root')!;
+    host.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, composed: true }));
+    await wait(400);
+    expect(paused).toBe(true); // still over our UI
+    document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await wait(100);
+    expect(paused).toBe(true); // within the grace period
+    await wait(300);
+    expect(paused).toBe(false);
+  });
+
+  it('resumeOnLeave off: leaving does not resume', async () => {
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });
+    let paused = false;
+    Object.defineProperty(video, 'paused', { get: () => paused, configurable: true });
+    video.pause = () => { paused = true; };
+    video.play = async () => { paused = false; };
+    ctrl = startSite(fakeAdapter([{ start: 4.5, end: 6, text: '猫が好き' }]), { loadSettings: async () => ({ ...DEFAULT_SETTINGS, resumeOnLeave: false }), pollMs: 20 });
+    await ctrl.ready;
+    const cue = ctrl.store.at(5)!;
+    const entry = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [1], common: true };
+    ctrl.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 10, 10), cue });
+    document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await wait(450);
+    expect(paused).toBe(true);
+  });
+
   it('DOM sites: sends mine.context once 3 later cues have arrived', async () => {
     const video = document.querySelector('video')!;
     Object.defineProperty(video, 'currentTime', { value: 5, configurable: true, writable: true });

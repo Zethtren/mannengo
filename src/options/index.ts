@@ -88,8 +88,11 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   const pause = input('pause-lookup', 'checkbox', '');
   pause.checked = s.pauseOnLookup;
   onChange(mod, () => void saveSettings({ scanModifier: mod.value as Settings['scanModifier'] }));
+  const leave = input('resume-leave', 'checkbox', '');
+  leave.checked = s.resumeOnLeave;
   onChange(pause, () => void saveSettings({ pauseOnLookup: pause.checked }));
-  section('Lookup', row('Hover lookup', mod), row('Pause video on lookup', pause));
+  onChange(leave, () => void saveSettings({ resumeOnLeave: leave.checked }));
+  section('Lookup', row('Hover lookup', mod), row('Pause video on lookup', pause), row('Resume when the mouse leaves the subtitles', leave));
 
   // 4. AI
   let ai: AiConfig | null = s.ai;

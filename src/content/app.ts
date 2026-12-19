@@ -12,7 +12,11 @@ import { CueStore } from '../subtitles/cueStore';
 import { mountRoot, type Mounted } from './mount';
 import { Overlay } from './overlay';
 import { Popup, type PopupHandlers } from './popup';
+import { watchPointerLeave } from './leaveWatcher';
 import { Scanner } from './scanner';
+
+/** Time allowed to cross the gap between subtitle and popup before 'mouse left' counts. */
+const LEAVE_GRACE_MS = 300;
 
 /** Worklet/tap latency: pad clips so the first and last syllables aren't cut. */
 const AUDIO_PAD_S = 0.25;
@@ -74,6 +78,8 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   let disposed = false;
   let cueGen = 0; // bumps whenever the cues (and recorder) of the current episode go away
   let pausedByUs = false;
+  /** Active while the popup is open and settings.resumeOnLeave is on. */
+  let stopLeaveWatch: (() => void) | null = null;
   let recorder: AudioRecorder | null = null;
   let recorderPending = false;
   const stops: (() => void)[] = [];
@@ -268,6 +274,12 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       existingCount: (word) => send('anki.countExisting', { word }),
     };
     s.popup.open(h.results, h.rect, handlers);
+    if (settings.resumeOnLeave && s.popup.isOpen() && !stopLeaveWatch) {
+      stopLeaveWatch = watchPointerLeave(doc, s.mounted.host, LEAVE_GRACE_MS, () => {
+        stopLeaveWatch = null;
+        s.popup.close(); // onClose resumes playback we paused
+      });
+    }
     return handlers;
   };
 
@@ -279,6 +291,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     const popup = new Popup(mounted.root);
     const scanner = new Scanner(overlay, { modifier: settings.scanModifier, onHit: (h) => { onHit(h); } });
     popup.onClose = (click) => {
+      stopLeaveWatch?.(); stopLeaveWatch = null;
       scanner.reset();
       // A click on the player (video or the site's controls over it) is the site's to handle: it
       // toggles playback itself, so resuming here would get undone. Just forget our pause.

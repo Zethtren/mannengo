@@ -9,6 +9,7 @@ export interface Settings {
   ai: AiConfig | null;             // null = AI off
   imageSearch: { enabled: boolean; provider: 'brave'; apiKey: string };
   pauseOnLookup: boolean;          // true
+  resumeOnLeave: boolean;          // true: close popup + resume once the mouse leaves subtitle/popup
   scanModifier: 'None' | 'Shift' | 'Alt' | 'Control' | 'Meta';  // 'None' = plain hover
   subtitle: { fontSizePx: number; bottomPct: number }; // 32, 10
   contextLines: number;            // 3
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: null,
   imageSearch: { enabled: false, provider: 'brave', apiKey: '' },
   pauseOnLookup: true,
+  resumeOnLeave: true,
   scanModifier: 'None',
   subtitle: { fontSizePx: 32, bottomPct: 10 },
   contextLines: 3,
