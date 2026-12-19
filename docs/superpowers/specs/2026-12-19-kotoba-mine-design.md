@@ -77,6 +77,10 @@ A Safari extension for Japanese sentence mining while watching shows. It should 
 - Output (structured JSON): the best-fitting sense (index into the dictionary entries plus a short gloss) → `AIDefinition`; a corrected sentence if the audio disagrees with the subtitle and a 1–2 sentence English explanation of nuance and usage in this context → `AINotes`; a short Japanese definition, used only if `DefinitionJA` is empty; and an image search query.
 - When there's no key, the AI step is skipped silently.
 
+### Theming
+
+- **Catppuccin Mocha throughout** (user decision): the lookup popup, subtitle overlay, settings page, toolbar popup, the container app's window, and the HTML/CSS of the Kotoba Mine Anki card template. Use the official Mocha palette (base `#1e1e2e`, mantle `#181825`, surface0 `#313244`, text `#cdd6f4`, subtext `#a6adc8`, accents such as mauve `#cba6f7`, blue `#89b4fa`, green `#a6e3a1`, red `#f38ba8`, peach `#fab387`) as CSS variables in one shared theme file. Pitch-accent patterns and parts of speech get colors from the accent set.
+
 ### Settings page
 
 Has: AnkiConnect status and setup instructions, deck dropdown, note type mapping, Jimaku key, Gemini key + model, Brave key + toggle, a pause-on-lookup toggle, the scan modifier key, and subtitle font size/position.
@@ -87,5 +91,5 @@ Has: AnkiConnect status and setup instructions, deck dropdown, note type mapping
 - Dictionary storage format and build pipeline (e.g. preprocessing JMdict into an IndexedDB-loaded or bundled indexed format). It has to stay fast and offline.
 - How each site's subtitle cues get extracted (interception vs DOM reading), per site.
 - Jimaku matching heuristics.
-- Popup visual design. It should feel close to Yomitan, clean and readable over video.
+- Popup layout. It should feel close to Yomitan, clean and readable over video.
 - Whether the native container app does anything beyond hosting the extension.
