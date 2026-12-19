@@ -1,0 +1,12 @@
+[Script Info]
+Title: x
+
+[V4+ Styles]
+Format: Name, Fontname
+Style: Default,Arial
+Style: Sign,Arial
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:05.00,0:00:07.50,Default,,0,0,0,,{\an8}こんにちは\N世界
+Dialogue: 0,0:00:08.00,0:00:09.00,Sign,,0,0,0,,看板
