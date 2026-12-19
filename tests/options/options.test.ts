@@ -1,0 +1,84 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Settings } from '../../src/shared/settings';
+import { DEFAULT_SETTINGS } from '../../src/shared/settings';
+
+vi.mock('webextension-polyfill', () => ({ default: { storage: { local: {}, onChanged: {} } } }));
+const send = vi.fn();
+const saveSettings = vi.fn(async (p: Partial<Settings>) => ({ ...DEFAULT_SETTINGS, ...p }));
+let current: Settings = structuredClone(DEFAULT_SETTINGS);
+vi.mock('../../src/shared/messaging', () => ({ send: (...a: unknown[]) => send(...a) }));
+vi.mock('../../src/shared/settings', async (orig) => ({
+  ...(await orig<typeof import('../../src/shared/settings')>()),
+  loadSettings: async () => structuredClone(current),
+  saveSettings: (p: Partial<Settings>) => saveSettings(p),
+}));
+
+import { ADAPTERS } from '../../src/ai/adapters';
+import { initOptions } from '../../src/options';
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+async function mount() {
+  document.body.innerHTML = '<div id="app"></div>';
+  const root = document.getElementById('app')!;
+  await initOptions(root);
+  await flush();
+  return root;
+}
+function change(el: HTMLElement, value?: string) {
+  if (value !== undefined) (el as HTMLInputElement).value = value;
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+describe('options page', () => {
+  beforeEach(() => {
+    send.mockReset(); saveSettings.mockClear();
+    current = structuredClone(DEFAULT_SETTINGS);
+    send.mockImplementation(async (t: string) => (t === 'anki.decks' ? ['Default', 'Mining'] : { ok: true, version: 6 }));
+  });
+
+  it('switching provider to anthropic fills the model and hides the audio override', async () => {
+    current.ai = { provider: 'openai-compatible', baseUrl: 'http://x', apiKey: 'k', model: 'm', audioOverride: true };
+    const root = await mount();
+    const audio = root.querySelector<HTMLElement>('#ai-audio-row')!;
+    expect(audio.hidden).toBe(false);
+    change(root.querySelector('#ai-provider')!, 'anthropic');
+    await flush();
+    expect(root.querySelector<HTMLInputElement>('#ai-model')!.value).toBe(ADAPTERS.anthropic.defaultModel);
+    expect(root.querySelector<HTMLInputElement>('#ai-baseurl')!.value).toBe(ADAPTERS.anthropic.defaultBaseUrl);
+    expect(audio.hidden).toBe(true);
+    expect(saveSettings).toHaveBeenLastCalledWith({ ai: expect.objectContaining({ provider: 'anthropic', model: ADAPTERS.anthropic.defaultModel }) });
+  });
+
+  it('AI off saves ai null', async () => {
+    current.ai = { provider: 'openai', baseUrl: 'u', apiKey: 'k', model: 'm' };
+    const root = await mount();
+    change(root.querySelector('#ai-provider')!, 'off');
+    await flush();
+    expect(saveSettings).toHaveBeenLastCalledWith({ ai: null });
+  });
+
+  it('populates decks and saves the selected one', async () => {
+    const root = await mount();
+    const sel = root.querySelector<HTMLSelectElement>('#anki-deck')!;
+    expect([...sel.options].filter((o) => o.value).map((o) => o.value)).toEqual(['Default', 'Mining']);
+    change(sel, 'Mining');
+    await flush();
+    expect(saveSettings).toHaveBeenCalledWith({ deck: 'Mining' });
+  });
+
+  it('renders the fix text when Anki is unreachable', async () => {
+    send.mockImplementation(async (t: string) => (t === 'anki.status'
+      ? { ok: false, error: 'no', fix: 'add to webCorsOriginList' } : []));
+    const root = await mount();
+    expect(root.querySelector('#anki-status')!.textContent).toContain('webCorsOriginList');
+  });
+
+  it('test connection shows ok and audio', async () => {
+    current.ai = { provider: 'openai', baseUrl: 'u', apiKey: 'k', model: 'm' };
+    send.mockImplementation(async (t: string) => (t === 'ai.test' ? { ok: true, supportsAudio: true } : t === 'anki.decks' ? [] : { ok: true }));
+    const root = await mount();
+    root.querySelector<HTMLButtonElement>('#ai-test')!.click();
+    await flush();
+    expect(root.querySelector('#ai-result')!.textContent).toMatch(/ok.*audio: yes/);
+  });
+});

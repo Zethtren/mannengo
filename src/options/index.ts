@@ -1,1 +1,146 @@
-export {};
+import { ADAPTERS } from '../ai/adapters';
+import { loadSettings, saveSettings, type Settings } from '../shared/settings';
+import { send } from '../shared/messaging';
+import type { AiConfig, AiProviderId } from '../shared/types';
+
+type Attrs = Record<string, string>;
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+}
+const row = (label: string, control: HTMLElement, id?: string) => {
+  const r = el('label', { class: 'row', ...(id ? { id } : {}) }, el('span', {}, label), control);
+  return r;
+};
+const msg = (e: unknown) => (e instanceof Error ? e.message + ((e as { fix?: string }).fix ? ` ${(e as { fix?: string }).fix}` : '') : String(e));
+
+export async function initOptions(root: HTMLElement): Promise<void> {
+  const s: Settings = await loadSettings();
+  root.replaceChildren();
+  const section = (title: string, ...kids: HTMLElement[]) => {
+    const sec = el('section', {}, el('h2', {}, title), ...kids);
+    root.append(sec);
+    return sec;
+  };
+  const input = (id: string, type: string, value: string, extra: Attrs = {}) => {
+    const i = el('input', { id, type, ...extra });
+    i.value = value;
+    return i;
+  };
+  const onChange = (e: HTMLElement, fn: () => void) => e.addEventListener('change', fn);
+
+  // 1. Anki
+  const pill = el('span', { id: 'anki-status', class: 'pill' }, 'Checking…');
+  const fixText = el('span', { class: 'fix' });
+  pill.append(fixText);
+  const deck = el('select', { id: 'anki-deck' });
+  const refresh = el('button', { id: 'anki-refresh', type: 'button' }, 'Refresh');
+  async function refreshAnki() {
+    pill.className = 'pill'; pill.firstChild!.textContent = 'Checking…'; fixText.textContent = '';
+    try {
+      const st = await send('anki.status', {});
+      if (st.ok) {
+        pill.className = 'pill ok'; pill.firstChild!.textContent = 'Connected';
+        const decks = await send('anki.decks', {});
+        deck.replaceChildren(el('option', { value: '' }, 'Choose a deck…'));
+        for (const d of decks) deck.append(el('option', { value: d }, d));
+        deck.value = savedDeck && decks.includes(savedDeck) ? savedDeck : '';
+        return;
+      }
+      pill.className = 'pill bad'; pill.firstChild!.textContent = st.error ?? 'Not connected';
+      fixText.textContent = ' ' + (st.fix ?? '');
+    } catch (e) {
+      pill.className = 'pill bad'; pill.firstChild!.textContent = 'Not connected';
+      fixText.textContent = ' ' + msg(e);
+    }
+  }
+  let savedDeck = s.deck;
+  onChange(deck, () => { if (deck.value) { savedDeck = deck.value; void saveSettings({ deck: deck.value }); } });
+  refresh.addEventListener('click', () => void refreshAnki());
+  section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh);
+
+  // 2. Subtitles
+  const jimaku = input('jimaku-key', 'password', s.jimakuKey);
+  const fontSize = input('sub-font', 'number', String(s.subtitle.fontSizePx), { min: '10', max: '100' });
+  const bottom = input('sub-bottom', 'number', String(s.subtitle.bottomPct), { min: '0', max: '50' });
+  onChange(jimaku, () => void saveSettings({ jimakuKey: jimaku.value.trim() }));
+  const saveSub = () => void saveSettings({ subtitle: { fontSizePx: Number(fontSize.value) || 32, bottomPct: Number(bottom.value) || 0 } });
+  onChange(fontSize, saveSub); onChange(bottom, saveSub);
+  section('Subtitles', row('Jimaku API key', jimaku), row('Font size (px)', fontSize), row('Bottom offset (%)', bottom));
+
+  // 3. Lookup
+  const mod = el('select', { id: 'scan-modifier' });
+  for (const m of ['Shift', 'Alt', 'Control', 'Meta']) mod.append(el('option', { value: m }, m));
+  mod.value = s.scanModifier;
+  const pause = input('pause-lookup', 'checkbox', '');
+  pause.checked = s.pauseOnLookup;
+  onChange(mod, () => void saveSettings({ scanModifier: mod.value as Settings['scanModifier'] }));
+  onChange(pause, () => void saveSettings({ pauseOnLookup: pause.checked }));
+  section('Lookup', row('Scan modifier', mod), row('Pause video on lookup', pause));
+
+  // 4. AI
+  let ai: AiConfig | null = s.ai;
+  const provider = el('select', { id: 'ai-provider' }, el('option', { value: 'off' }, 'AI off'));
+  for (const [id, a] of Object.entries(ADAPTERS)) provider.append(el('option', { value: id }, a.label));
+  provider.value = ai?.provider ?? 'off';
+  const baseUrl = input('ai-baseurl', 'text', ai?.baseUrl ?? '');
+  const apiKey = input('ai-key', 'password', ai?.apiKey ?? '');
+  const model = input('ai-model', 'text', ai?.model ?? '', { list: 'ai-models' });
+  const models = el('datalist', { id: 'ai-models' });
+  const audio = input('ai-audio', 'checkbox', '');
+  audio.checked = ai?.audioOverride ?? false;
+  const audioRow = row('Model accepts audio', audio, 'ai-audio-row');
+  const test = el('button', { id: 'ai-test', type: 'button' }, 'Test connection');
+  const result = el('span', { id: 'ai-result', class: 'result' });
+  const fields = el('div', { id: 'ai-fields' }, row('Base URL', baseUrl), row('API key', apiKey), row('Model', model), models, audioRow, el('div', { class: 'row' }, test, result));
+  function syncAi() {
+    fields.hidden = !ai;
+    audioRow.hidden = ai?.provider !== 'openai-compatible';
+    models.replaceChildren();
+    if (ai && ADAPTERS[ai.provider].defaultModel) models.append(el('option', { value: ADAPTERS[ai.provider].defaultModel }));
+  }
+  const readAi = (): AiConfig | null => ai && {
+    provider: ai.provider, baseUrl: baseUrl.value.trim(), apiKey: apiKey.value.trim(), model: model.value.trim(),
+    ...(ai.provider === 'openai-compatible' ? { audioOverride: audio.checked } : {}),
+  };
+  const commit = () => { ai = readAi(); void saveSettings({ ai }); };
+  onChange(provider, () => {
+    if (provider.value === 'off') { ai = null; } else {
+      const id = provider.value as AiProviderId;
+      const a = ADAPTERS[id];
+      const keepKey = ai?.provider === id ? ai.apiKey : '';
+      ai = { provider: id, baseUrl: a.defaultBaseUrl, apiKey: keepKey, model: a.defaultModel, ...(id === 'openai-compatible' ? { audioOverride: false } : {}) };
+      baseUrl.value = ai.baseUrl; apiKey.value = ai.apiKey; model.value = ai.model; audio.checked = false;
+    }
+    syncAi();
+    void saveSettings({ ai });
+  });
+  for (const i of [baseUrl, apiKey, model, audio]) onChange(i, commit);
+  test.addEventListener('click', async () => {
+    const config = readAi();
+    if (!config) return;
+    result.className = 'result'; result.textContent = 'Testing…';
+    try {
+      const r = await send('ai.test', { config });
+      result.className = r.ok ? 'result ok' : 'result bad';
+      result.textContent = r.ok ? `ok — audio: ${r.supportsAudio ? 'yes' : 'no'}` : (r.error ?? 'failed');
+    } catch (e) { result.className = 'result bad'; result.textContent = msg(e); }
+  });
+  syncAi();
+  section('AI', row('Provider', provider), fields);
+
+  // 5. Image search
+  const imgOn = input('img-enabled', 'checkbox', '');
+  imgOn.checked = s.imageSearch.enabled;
+  const brave = input('img-key', 'password', s.imageSearch.apiKey);
+  const saveImg = () => void saveSettings({ imageSearch: { enabled: imgOn.checked, provider: 'brave', apiKey: brave.value.trim() } });
+  onChange(imgOn, saveImg); onChange(brave, saveImg);
+  section('Image search', row('Enable image search', imgOn), row('Brave API key', brave));
+
+  await refreshAnki();
+}
+
+const app = typeof document !== 'undefined' ? document.getElementById('app') : null;
+if (app) void initOptions(app);

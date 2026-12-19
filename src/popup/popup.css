@@ -1,0 +1,14 @@
+body { width: 320px; margin: 0; padding: 12px; background: var(--ctp-base); color: var(--ctp-text); font: 13px system-ui, sans-serif; }
+h1 { font-size: 15px; margin: 0 0 8px; color: var(--ctp-mauve); }
+.label { color: var(--ctp-subtext0); margin: 6px 0 2px; }
+.row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.offset { flex: 1; text-align: center; }
+input, select, button { background: var(--ctp-surface0); color: var(--ctp-text); border: 1px solid var(--ctp-surface1); border-radius: 6px; padding: 4px 8px; font: inherit; }
+select { width: 100%; margin-top: 4px; }
+input { flex: 1; min-width: 0; }
+button { cursor: pointer; }
+button:hover { border-color: var(--ctp-mauve); }
+.pill { margin: 8px 0; padding: 4px 8px; border-radius: 999px; background: var(--ctp-surface0); }
+.pill.ok { color: var(--ctp-green); }
+.pill.bad, .bad { color: var(--ctp-red); }
+a { color: var(--ctp-blue); }
