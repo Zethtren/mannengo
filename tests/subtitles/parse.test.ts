@@ -16,6 +16,13 @@ describe('parseSubtitles', () => {
     const t = 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Sign,,0,0,0,,看板';
     expect(parseSubtitles(t, 'a.ass')).toHaveLength(1);
   });
+  it('filters ASS styles by whole token', () => {
+    const hdr = 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n';
+    const line = (s: string) => `Dialogue: 0,0:00:01.00,0:00:02.00,${s},,0,0,0,,x\n`;
+    const run = (s: string) => parseSubtitles(hdr + line('Default') + line(s), 'a.ass').length;
+    for (const s of ['Top', 'Edited', 'Default-Alt', 'Chopper', 'Speed', 'Opening Title']) expect(run(s), s).toBe(2);
+    for (const s of ['Song_JP', 'OP', 'OP1', 'ED-romaji', 'Kara', 'Sign']) expect(run(s), s).toBe(1);
+  });
   it('parses VTT with settings suffix', () => {
     const c = parseSubtitles(f('ep.vtt'), 'ep.vtt');
     expect(c).toEqual([{ start: 1, end: 3.5, text: 'やあ' }, { start: 3600, end: 3601, text: 'また' }]);

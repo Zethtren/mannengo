@@ -1,6 +1,16 @@
 import type { Cue } from '../shared/types';
 
-const SKIP_STYLE = /sign|song|op|ed|kara/i;
+const SKIP_TOKEN = /^(signs?|songs?|op|ed|kara|karaoke)\d*$/i;
+
+/** Match whole tokens of the style name (split on non-alphanumerics and camelCase boundaries). */
+const SKIP_STYLE = {
+  test(style: string): boolean {
+    return style
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .split(/[^A-Za-z0-9]+/)
+      .some((t) => SKIP_TOKEN.test(t));
+  },
+};
 
 function ts(s: string): number {
   const m = s.trim().match(/^(?:(\d+):)?(\d+):(\d+)(?:[.,](\d+))?$/);
