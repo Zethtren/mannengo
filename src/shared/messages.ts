@@ -11,6 +11,7 @@ export interface MessageMap {
   'jimaku.fetch':      { req: { file: JimakuFile };                res: Cue[] };
   'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
   'settings.open':     { req: {};                                  res: void };
+  'tab.id':            { req: {};                                  res: number };   // sender's tab (content scripts can't see it)
 }
 export type MessageType = keyof MessageMap;
 export type Envelope<T extends MessageType = MessageType> = { type: T; payload: MessageMap[T]['req'] };

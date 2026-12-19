@@ -48,4 +48,9 @@ handle({
   'jimaku.fetch': async ({ file }) => fetchJimakuCues((await loadSettings()).jimakuKey, file, file.episode),
   'ai.test': ({ config }) => testConnection(config),
   'settings.open': async () => { await browser.runtime.openOptionsPage(); },
+  'tab.id': async (_p, sender) => {
+    const id = sender?.tab?.id;
+    if (id === undefined) throw new Error('tab.id: message did not come from a tab');
+    return id;
+  },
 });
