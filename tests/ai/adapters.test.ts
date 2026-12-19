@@ -46,7 +46,7 @@ describe('openai', () => {
 });
 describe('anthropic', () => {
   it('request shape, no audio, prefill', async () => {
-    const f = mockFetch({ content: [{ type: 'text', text: '"a":1}' }] });
+    const f = mockFetch({ content: [{ type: 'text', text: '{"a":1}' }] });
     const out = await ADAPTERS.anthropic.complete(cfg('anthropic', 'https://a.test'), prompt, sig);
     expect(out).toBe('{"a":1}');
     const [url, init] = f.mock.calls[0];
@@ -57,9 +57,19 @@ describe('anthropic', () => {
     expect(h['anthropic-dangerous-direct-browser-access']).toBe('true');
     const body = JSON.parse(init.body as string);
     expect(JSON.stringify(body)).not.toContain('QUJD');
-    expect(body.messages.at(-1)).toEqual({ role: 'assistant', content: '{' });
+    expect(body.messages.at(-1).role).toBe('user');
+    expect(body.messages.some((m: any) => m.role === 'assistant')).toBe(false);
     expect(ADAPTERS.anthropic.supportsAudio('x')).toBe(false);
     expect(ADAPTERS.anthropic.defaultModel).toBe('claude-haiku-5-5');
+  });
+});
+describe('anthropic JSON extraction', () => {
+  it.each([
+    ['```json\n{"a":{"b":"}"}}\n```'],
+    ['Sure! Here you go: {"a":{"b":"}"}} hope it helps'],
+  ])('extracts bare JSON from %s', async (text) => {
+    mockFetch({ content: [{ type: 'text', text }] });
+    expect(await ADAPTERS.anthropic.complete(cfg('anthropic', 'https://a.test'), prompt, sig)).toBe('{"a":{"b":"}"}}');
   });
 });
 describe('openai-compatible', () => {

@@ -59,7 +59,7 @@ describe('buildPrompt', () => {
 });
 describe('testConnection', () => {
   it('anthropic -> supportsAudio false', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ content: [{ type: 'text', text: '"ok":true}' }] }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ content: [{ type: 'text', text: '{"ok":true}' }] }), { status: 200 })));
     const r = await testConnection({ provider: 'anthropic', baseUrl: 'https://a.test', apiKey: 'k', model: 'claude-haiku-5-5' });
     expect(r).toEqual({ ok: true, supportsAudio: false });
   });
