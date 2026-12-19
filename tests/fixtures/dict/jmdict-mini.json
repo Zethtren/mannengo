@@ -1,0 +1,12 @@
+{
+"version": "3.6.2",
+"languages": ["eng"],
+"tags": {"v1": "Ichidan verb", "vt": "transitive verb", "vi": "intransitive verb", "v5k-s": "Godan verb - Iku/Yuku special class", "adj-na": "adjectival nouns or quasi-adjectives (keiyodoshi)", "uk": "word usually written using kana alone", "n": "noun (common) (futsuumeishi)"},
+"words": [
+{"id":"1358280","kanji":[{"common":true,"text":"食べる","tags":[]},{"common":false,"text":"喰べる","tags":["sK"]}],"kana":[{"common":true,"text":"たべる","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["v1","vt"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":[],"gloss":[{"lang":"eng","text":"to eat"}]},{"partOfSpeech":["v1","vt"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":[],"gloss":[{"lang":"eng","text":"to live on (e.g. a salary)"},{"lang":"eng","text":"to subsist on"}]}]},
+{"id":"1578850","kanji":[{"common":true,"text":"行く","tags":[]},{"common":true,"text":"往く","tags":[]}],"kana":[{"common":true,"text":"いく","tags":[],"appliesToKanji":["行く"]},{"common":true,"text":"ゆく","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["v5k-s","vi"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":[],"gloss":[{"lang":"eng","text":"to go"}]}]},
+{"id":"1259290","kanji":[{"common":true,"text":"見る","tags":[]}],"kana":[{"common":true,"text":"みる","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["v1","vt"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":[],"gloss":[{"lang":"eng","text":"to see"},{"lang":"eng","text":"to look"}]}]},
+{"id":"1198940","kanji":[{"common":true,"text":"静か","tags":[]}],"kana":[{"common":true,"text":"しずか","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["adj-na"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":[],"gloss":[{"lang":"eng","text":"quiet"},{"lang":"eng","text":"peaceful"}]}]},
+{"id":"1002940","kanji":[],"kana":[{"common":true,"text":"ねこ","tags":[],"appliesToKanji":["*"]}],"sense":[{"partOfSpeech":["n"],"appliesToKanji":["*"],"appliesToKana":["*"],"misc":["uk"],"gloss":[{"lang":"eng","text":"cat"}]}]}
+]
+}

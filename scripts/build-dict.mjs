@@ -1,0 +1,79 @@
+// Downloads JMdict (jmdict-simplified), Kanjium accents and ja.wiktionary (kaikki.org), builds data/dict/.
+// Downloaded files are untrusted data: only ever parsed, never executed.
+import { existsSync, mkdirSync, readFileSync, writeFileSync, createReadStream, readdirSync, statSync, rmSync } from 'node:fs';
+import { createGunzip } from 'node:zlib';
+import { createInterface } from 'node:readline';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { unzipSync } from 'fflate';
+import { convertJmdict } from './dict/jmdict.mjs';
+import { parseAccents } from './dict/kanjium.mjs';
+import { parseJaWiktionaryLine } from './dict/wiktionary-ja.mjs';
+import { enrichEntries, writeShards } from './dict/write-shards.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const RAW = join(ROOT, 'data/raw');
+const OUT = join(ROOT, 'data/dict');
+
+const JMDICT_RELEASES_API = 'https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest';
+const KANJIUM_URL = 'https://raw.githubusercontent.com/mifunetoshiro/kanjium/master/data/source_files/raw/accents.txt';
+// Verified 2026-12-19: Japanese-edition Wiktionary extract (lang_code "ja" rows), ~65 MB gzipped.
+// Listed at https://kaikki.org/dictionary/rawdata.html
+const JAWIKT_URL = 'https://kaikki.org/dictionary/downloads/ja/ja-extract.jsonl.gz';
+
+async function download(url, file) {
+  if (existsSync(file)) { console.log(`have ${file}`); return; }
+  console.log(`downloading ${url}`);
+  const res = await fetch(url, { headers: { 'User-Agent': 'kotoba-mine-build' } });
+  if (!res.ok) throw new Error(`Download failed (${res.status}) for ${url}`);
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+}
+
+async function latestJmdictUrl() {
+  const res = await fetch(JMDICT_RELEASES_API, { headers: { 'User-Agent': 'kotoba-mine-build' } });
+  if (!res.ok) throw new Error(`GitHub releases API failed (${res.status})`);
+  const rel = await res.json();
+  const asset = rel.assets.find((a) => /^jmdict-eng-\d.*\.json\.zip$/.test(a.name));
+  if (!asset) throw new Error('No jmdict-eng-*.json.zip asset in latest release');
+  return asset.browser_download_url;
+}
+
+function dirSize(dir) {
+  let n = 0;
+  for (const f of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, f.name);
+    n += f.isDirectory() ? dirSize(p) : statSync(p).size;
+  }
+  return n;
+}
+
+mkdirSync(RAW, { recursive: true });
+const jmZip = join(RAW, 'jmdict-eng.json.zip');
+const accentsFile = join(RAW, 'accents.txt');
+const jawiktFile = join(RAW, 'ja-extract.jsonl.gz');
+if (!existsSync(jmZip)) await download(await latestJmdictUrl(), jmZip);
+await download(KANJIUM_URL, accentsFile);
+await download(JAWIKT_URL, jawiktFile);
+
+console.log('converting JMdict');
+const files = unzipSync(new Uint8Array(readFileSync(jmZip)));
+const name = Object.keys(files).find((n) => n.endsWith('.json'));
+let entries = convertJmdict(JSON.parse(Buffer.from(files[name]).toString('utf8')));
+
+console.log('parsing Kanjium');
+const accents = parseAccents(readFileSync(accentsFile, 'utf8'));
+
+console.log('parsing ja.wiktionary');
+const ja = new Map();
+const rl = createInterface({ input: createReadStream(jawiktFile).pipe(createGunzip()), crlfDelay: Infinity });
+for await (const line of rl) parseJaWiktionaryLine(line, ja);
+
+enrichEntries(entries, accents, ja);
+rmSync(OUT, { recursive: true, force: true });
+writeShards(entries, OUT);
+
+const pct = (n) => ((100 * n) / entries.length).toFixed(1);
+console.log(`entries: ${entries.length}`);
+console.log(`with JA definitions: ${pct(entries.filter((e) => e.definitionsJa.length).length)}%`);
+console.log(`with pitch: ${pct(entries.filter((e) => e.pitch.length).length)}%`);
+console.log(`total size: ${(dirSize(OUT) / 1e6).toFixed(1)} MB`);

@@ -1,0 +1,95 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// @ts-expect-error plain .mjs build scripts
+import { convertJmdict } from '../../scripts/dict/jmdict.mjs';
+// @ts-expect-error plain .mjs build scripts
+import { parseAccents } from '../../scripts/dict/kanjium.mjs';
+// @ts-expect-error plain .mjs build scripts
+import { parseJaWiktionary } from '../../scripts/dict/wiktionary-ja.mjs';
+// @ts-expect-error plain .mjs build scripts
+import { writeShards, enrichEntries } from '../../scripts/dict/write-shards.mjs';
+import { shardOf, entryChunkOf } from '../../src/shared/dictFormat';
+import type { DictEntry } from '../../src/shared/types';
+
+const fx = (n: string) => readFileSync(join(__dirname, '../fixtures/dict', n), 'utf8');
+const entries = (): DictEntry[] => convertJmdict(JSON.parse(fx('jmdict-mini.json')));
+
+describe('convertJmdict', () => {
+  it('converts 食べる', () => {
+    const e = entries().find((x) => x.id === 1358280)!;
+    expect(e.headword).toBe('食べる');
+    expect(e.reading).toBe('たべる');
+    expect(e.senses[0].glosses).toContain('to eat');
+    expect(e.senses[0].pos).toContain('Ichidan verb');
+    expect(e.common).toBe(true);
+  });
+  it('picks the reading applicable to the headword and handles kana-only words', () => {
+    const all = entries();
+    expect(all.find((x) => x.headword === '行く')!.reading).toBe('いく');
+    const cat = all.find((x) => x.id === 1002940)!;
+    expect(cat.headword).toBe('ねこ');
+    expect(cat.senses[0].misc).toContain('word usually written using kana alone');
+  });
+});
+
+describe('parseAccents', () => {
+  it('keys by headword\\treading', () => {
+    const m = parseAccents(fx('accents-mini.txt'));
+    expect(m.get('食べる\tたべる')).toEqual([2]);
+    expect(m.get('１\tひと')).toEqual([0, 2]);
+  });
+});
+
+describe('parseJaWiktionary', () => {
+  const m = parseJaWiktionary(fx('jawikt-mini.jsonl').split('\n'));
+  it('strips markup and ignores non-ja', () => {
+    const g = m.get('食べる');
+    expect(g[0].length).toBeGreaterThan(0);
+    expect(g[0]).not.toContain('[[');
+    expect(g[0]).not.toContain("'''");
+    expect(g.join('')).not.toContain('{{');
+    expect(g.join('')).not.toContain('eat');
+    expect(m.has('青')).toBe(false);
+  });
+  it('caps at 3 glosses', () => expect(m.get('見る')).toHaveLength(3));
+});
+
+describe('enrichEntries joins', () => {
+  const mk = (id: number, headword: string, reading: string, kanjiForms: string[]) => ({
+    id, headword, reading, senses: [], definitionsJa: [], pitch: [], common: true,
+    forms: [...kanjiForms, reading], kanjiForms,
+  });
+  it('kanji entry does not inherit a homophone kana gloss; kana-only entry does', () => {
+    const ja = new Map([['はし', ['箸のこと。']]]);
+    const [bridge, kanaOnly] = enrichEntries([mk(1, '橋', 'はし', ['橋']), mk(2, 'はし', 'はし', [])], new Map(), ja);
+    expect(bridge.definitionsJa).toEqual([]);
+    expect(kanaOnly.definitionsJa).toEqual(['箸のこと。']);
+  });
+  it('matches pitch for katakana readings via hiragana normalisation', () => {
+    const [c] = enrichEntries([mk(3, 'コーヒー', 'コーヒー', [])], new Map([['コーヒー\tこーひー', [3]]]), new Map());
+    expect(c.pitch).toEqual([3]);
+  });
+});
+
+describe('writeShards', () => {
+  it('writes terms shards and entry chunks', () => {
+    const e = enrichEntries(
+      entries(),
+      parseAccents(fx('accents-mini.txt')),
+      parseJaWiktionary(fx('jawikt-mini.jsonl').split('\n')),
+    );
+    const dir = mkdtempSync(join(tmpdir(), 'dict-'));
+    writeShards(e, dir);
+    const rd = (p: string) => JSON.parse(readFileSync(join(dir, p), 'utf8'));
+    expect(rd(`terms/${shardOf('たべる')}.json`)['たべる']).toContain(1358280);
+    expect(rd(`terms/${shardOf('喰べる')}.json`)['喰べる']).toContain(1358280);
+    expect(rd(`terms/${shardOf('ゆく')}.json`)['ゆく']).toContain(1578850);
+    const got = rd(`entries/${entryChunkOf(1358280)}.json`)['1358280'];
+    expect(got.definitionsJa.length).toBeGreaterThan(0);
+    expect(got.pitch).toEqual([2]);
+    expect(got.forms).toBeUndefined();
+    expect(rd('meta.json').entryCount).toBe(5);
+  });
+});
