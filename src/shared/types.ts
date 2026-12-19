@@ -1,0 +1,35 @@
+export type SiteId = 'youtube' | 'netflix' | 'disney' | 'max' | 'crunchyroll';
+export interface Cue { start: number; end: number; text: string }           // seconds
+export interface MediaInfo {
+  site: SiteId; url: string; showTitle: string;
+  episodeTitle?: string; seasonNumber?: number; episodeNumber?: number;
+  thumbnailUrl?: string;
+}
+export interface Sense { pos: string[]; glosses: string[]; misc: string[] }
+export interface DictEntry {
+  id: number; headword: string; reading: string;
+  senses: Sense[];               // English (JMdict)
+  definitionsJa: string[];       // Japanese Wiktionary, may be []
+  pitch: number[];               // downstep positions (Kanjium), may be []
+  common: boolean;
+}
+export interface LookupResult {
+  matchedText: string;           // surface text consumed from the scan string
+  dictionaryForm: string;        // deinflected form that hit
+  reasons: string[];             // e.g. ['past', 'negative']
+  entries: DictEntry[];
+}
+export interface MediaBlob { base64: string; mime: 'audio/wav' | 'image/jpeg' }
+export interface MineRequest {
+  entry: DictEntry; matchedText: string;
+  cue: Cue; context: Cue[]; contextComplete: boolean;   // false on DOM sites until following cues seen
+  media: MediaInfo; timestamp: number;
+  screenshot?: MediaBlob; audio?: MediaBlob; contextAudio?: MediaBlob;
+}
+export interface MineResult { noteId: number }
+export type AiProviderId = 'gemini' | 'openai' | 'anthropic' | 'openai-compatible';
+export interface AiConfig { provider: AiProviderId; baseUrl: string; apiKey: string; model: string; audioOverride?: boolean }
+export interface JimakuFile { entryId: number; name: string; url: string; size: number; episode: number | null }
+export class UserFacingError extends Error {
+  constructor(message: string, public fix?: string) { super(message); this.name = 'UserFacingError'; }
+}

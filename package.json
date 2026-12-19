@@ -1,0 +1,29 @@
+{
+  "name": "kotoba-mine",
+  "version": "0.1.0",
+  "description": "Safari Web Extension for Japanese sentence mining",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "build:dict": "node scripts/build-dict.mjs"
+  },
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "devDependencies": {
+    "@types/webextension-polyfill": "^0.12.6",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "webextension-polyfill": "^0.12.0"
+  },
+  "dependencies": {
+    "@catppuccin/palette": "^1.8.0",
+    "fflate": "^0.8.4",
+    "zod": "^4.6.7"
+  },
+  "private": true
+}

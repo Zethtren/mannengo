@@ -1,0 +1,9 @@
+:root, :host {
+  --ctp-base: #1e1e2e; --ctp-mantle: #181825; --ctp-crust: #11111b;
+  --ctp-surface0: #313244; --ctp-surface1: #45475a; --ctp-overlay0: #6c7086;
+  --ctp-text: #cdd6f4; --ctp-subtext0: #a6adc8;
+  --ctp-mauve: #cba6f7; --ctp-blue: #89b4fa; --ctp-green: #a6e3a1; --ctp-red: #f38ba8;
+  --ctp-peach: #fab387; --ctp-yellow: #f9e2af; --ctp-teal: #94e2d5;
+  --pitch-heiban: var(--ctp-blue); --pitch-atamadaka: var(--ctp-red);
+  --pitch-nakadaka: var(--ctp-peach); --pitch-odaka: var(--ctp-green);
+}

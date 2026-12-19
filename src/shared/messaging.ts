@@ -1,0 +1,28 @@
+import browser from 'webextension-polyfill';
+import type { Envelope, MessageMap, MessageType, Reply } from './messages';
+import { UserFacingError } from './types';
+
+export async function send<T extends MessageType>(type: T, payload: MessageMap[T]['req']): Promise<MessageMap[T]['res']> {
+  const env: Envelope<T> = { type, payload };
+  const reply = (await browser.runtime.sendMessage(env)) as Reply<T> | undefined;
+  if (!reply) throw new UserFacingError('No response from the extension background.', 'Reload the page or re-enable the extension.');
+  if (!reply.ok) throw new UserFacingError(reply.error, reply.fix);
+  return reply.value;
+}
+
+type Handlers = { [K in MessageType]?: (p: MessageMap[K]['req']) => Promise<MessageMap[K]['res']> };
+
+export function handle(handlers: Handlers): void {
+  browser.runtime.onMessage.addListener(((msg: unknown) => {
+    const env = msg as Envelope | undefined;
+    const h = env && (handlers as Record<string, ((p: unknown) => Promise<unknown>) | undefined>)[env.type];
+    if (!h) return undefined; // not ours / not handled here
+    return h(env.payload).then(
+      (value) => ({ ok: true, value }),
+      (e: unknown) =>
+        e instanceof UserFacingError
+          ? { ok: false, error: e.message, fix: e.fix }
+          : { ok: false, error: e instanceof Error ? e.message : String(e) },
+    );
+  }) as Parameters<typeof browser.runtime.onMessage.addListener>[0]);
+}

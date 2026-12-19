@@ -1,0 +1,17 @@
+import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult } from './types';
+
+export interface MessageMap {
+  'lookup':            { req: { text: string };                    res: LookupResult[] };
+  'anki.status':       { req: {};                                  res: { ok: boolean; version?: number; error?: string; fix?: string } };
+  'anki.decks':        { req: {};                                  res: string[] };
+  'anki.countExisting':{ req: { word: string };                    res: number };
+  'mine':              { req: MineRequest;                         res: MineResult };
+  'mine.context':      { req: { noteId: number; context: Cue[] };  res: void };
+  'jimaku.search':     { req: { media: MediaInfo; query?: string };res: JimakuFile[] };
+  'jimaku.fetch':      { req: { file: JimakuFile };                res: Cue[] };
+  'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
+  'settings.open':     { req: {};                                  res: void };
+}
+export type MessageType = keyof MessageMap;
+export type Envelope<T extends MessageType = MessageType> = { type: T; payload: MessageMap[T]['req'] };
+export type Reply<T extends MessageType> = { ok: true; value: MessageMap[T]['res'] } | { ok: false; error: string; fix?: string };
