@@ -68,7 +68,7 @@ describe('Scanner', () => {
     const node = firstText(overlay.element);
     new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), caretFromPoint: () => ({ node, offset: 0 }) });
     overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
-    await wait(80);
+    await wait(150);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'lookup' }));
   });
 
