@@ -1,1 +1,51 @@
-export {};
+import browser from 'webextension-polyfill';
+import { enrich, testConnection } from '../ai/connector';
+import { addMinedNote, anki, countExisting, deckNames, ensureModel, updateFields } from '../anki/client';
+import { buildFields, buildMedia } from '../anki/fields';
+import { lookup } from '../dictionary/lookup';
+import { fetchShardLoader } from '../dictionary/shardLoader';
+import { braveProvider } from '../imagesearch/brave';
+import { fetchJimakuCues, searchJimaku } from '../jimaku/client';
+import { handle } from '../shared/messaging';
+import { loadSettings } from '../shared/settings';
+import { UserFacingError } from '../shared/types';
+import { cachedOnce, lateContext, mine, type MineDeps } from './mine';
+
+const loader = fetchShardLoader(browser.runtime.getURL('dict/'));
+
+const deps: MineDeps = {
+  settings: loadSettings,
+  ensureModel: cachedOnce(ensureModel),
+  addMinedNote,
+  updateFields,
+  buildFields,
+  buildMedia,
+  enrich,
+  searchImages: (key, q) => braveProvider.search(key, q),
+};
+
+// Registered synchronously at top level so Safari can wake the worker for messages.
+handle({
+  'lookup': ({ text }) => lookup(text, loader),
+  'anki.status': async () => {
+    const { ankiUrl } = await loadSettings();
+    try {
+      return { ok: true, version: await anki<number>(ankiUrl, 'version') };
+    } catch (e) {
+      if (e instanceof UserFacingError) return { ok: false, error: e.message, fix: e.fix };
+      throw e;
+    }
+  },
+  'anki.decks': async () => deckNames((await loadSettings()).ankiUrl),
+  'anki.countExisting': async ({ word }) => {
+    const s = await loadSettings();
+    if (!s.deck) return 0;
+    return countExisting(s.ankiUrl, s.deck, word);
+  },
+  'mine': (req) => mine(req, deps),
+  'mine.context': ({ noteId, context }) => lateContext(noteId, context, deps),
+  'jimaku.search': async ({ media, query }) => searchJimaku((await loadSettings()).jimakuKey, media, query),
+  'jimaku.fetch': async ({ file }) => fetchJimakuCues((await loadSettings()).jimakuKey, file, file.episode),
+  'ai.test': ({ config }) => testConnection(config),
+  'settings.open': async () => { await browser.runtime.openOptionsPage(); },
+});
