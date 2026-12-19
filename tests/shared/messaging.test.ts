@@ -23,4 +23,10 @@ describe('messaging', () => {
     expect(err.message).toBe('boom');
     expect(err.fix).toBe('do this');
   });
+
+  it('passes the message sender to handlers (tab.id)', async () => {
+    handle({ 'tab.id': async (_p, sender) => sender!.tab!.id! });
+    const call = listener as unknown as (m: unknown, s: unknown) => Promise<unknown>;
+    expect(await call({ type: 'tab.id', payload: {} }, { tab: { id: 7 } })).toEqual({ ok: true, value: 7 });
+  });
 });

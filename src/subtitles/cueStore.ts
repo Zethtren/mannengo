@@ -17,21 +17,28 @@ export class CueStore {
     this.emit();
   }
 
-  /** For DOM sites: same text overlapping/adjacent in time extends end instead of duplicating. */
-  push(cue: Cue): void {
+  /**
+   * For DOM sites: same text overlapping/adjacent in time extends end instead of duplicating.
+   * Returns the stored cue so a live caption source can later close its `end` in place.
+   */
+  push(cue: Cue): Cue {
     for (let i = this.cues.length - 1; i >= 0 && i >= this.cues.length - 8; i--) {
       const c = this.cues[i];
       if (c.text === cue.text && cue.start <= c.end && cue.end >= c.start) {
         c.start = Math.min(c.start, cue.start);
         c.end = Math.max(c.end, cue.end);
         this.emit();
-        return;
+        return c;
       }
     }
-    this.cues.push({ ...cue });
+    const stored = { ...cue };
+    this.cues.push(stored);
     this.cues.sort(byStart);
     this.emit();
+    return stored;
   }
+
+  get size(): number { return this.cues.length; }
 
   clear(): void {
     this.cues = [];

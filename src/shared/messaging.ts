@@ -10,14 +10,15 @@ export async function send<T extends MessageType>(type: T, payload: MessageMap[T
   return reply.value;
 }
 
-type Handlers = { [K in MessageType]?: (p: MessageMap[K]['req']) => Promise<MessageMap[K]['res']> };
+/** `sender` is optional so existing one-argument handlers keep working. */
+type Handlers = { [K in MessageType]?: (p: MessageMap[K]['req'], sender?: browser.Runtime.MessageSender) => Promise<MessageMap[K]['res']> };
 
 export function handle(handlers: Handlers): void {
-  browser.runtime.onMessage.addListener(((msg: unknown) => {
+  browser.runtime.onMessage.addListener(((msg: unknown, sender?: browser.Runtime.MessageSender) => {
     const env = msg as Envelope | undefined;
-    const h = env && (handlers as Record<string, ((p: unknown) => Promise<unknown>) | undefined>)[env.type];
+    const h = env && (handlers as Record<string, ((p: unknown, s?: browser.Runtime.MessageSender) => Promise<unknown>) | undefined>)[env.type];
     if (!h) return undefined; // not ours / not handled here
-    return h(env.payload).then(
+    return h(env.payload, sender).then(
       (value) => ({ ok: true, value }),
       (e: unknown) =>
         e instanceof UserFacingError
