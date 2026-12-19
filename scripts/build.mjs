@@ -31,6 +31,8 @@ copy(at('extension/icons'), join(dist, 'icons'));
 copy(at('src/shared/theme.css'), join(dist, 'theme.css'));
 copy(at('src/options/index.html'), join(dist, 'options/index.html'));
 copy(at('src/popup/index.html'), join(dist, 'popup/index.html'));
+copy(at('src/options/options.css'), join(dist, 'options/options.css'));
+copy(at('src/popup/popup.css'), join(dist, 'popup/popup.css'));
 copy(at('data/dict'), join(dist, 'dict'));
 if (existsSync(at('src/content'))) {
   for (const f of readdirSync(at('src/content')).filter((f) => f.endsWith('.css'))) copy(at('src/content', f), join(dist, f));
