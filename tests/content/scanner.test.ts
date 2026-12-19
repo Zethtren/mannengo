@@ -11,6 +11,8 @@ import { Popup } from '../../src/content/popup';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
 import type { LookupResult } from '../../src/shared/types';
 
+/** Glyph-level tests: no word segmentation (and no extra 'segment' messages). */
+const noSeg = async () => null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function setup() {
@@ -55,7 +57,7 @@ describe('Scanner', () => {
     overlay.show({ start: 0, end: 1, text: '猫' });
     const node = firstText(overlay.element);
     const onHit = vi.fn();
-    new Scanner(overlay, { modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
+    new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
     overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
     await wait(80);
     expect(sendMessage).not.toHaveBeenCalled();
@@ -66,7 +68,7 @@ describe('Scanner', () => {
     const { overlay } = setup();
     overlay.show({ start: 0, end: 1, text: '猫' });
     const node = firstText(overlay.element);
-    new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), caretFromPoint: () => ({ node, offset: 0 }) });
+    new Scanner(overlay, { segmenter: noSeg, modifier: 'None', onHit: vi.fn(), caretFromPoint: () => ({ node, offset: 0 }) });
     overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
     await wait(150);
     expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'lookup' }));
@@ -84,7 +86,7 @@ describe('Scanner', () => {
       const onHit = vi.fn((h: { results: LookupResult[]; rect: DOMRect }) => popup.open(h.results, h.rect, {
         onAdd: async () => {}, existingCount: async () => 0,
       }));
-      new Scanner(overlay, { modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
+      new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
       overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, shiftKey: true, bubbles: true }));
       await wait(80);
       expect(sendMessage).toHaveBeenCalledWith({ type: 'lookup', payload: { text } });
@@ -101,7 +103,7 @@ describe('Scanner', () => {
     const getComposedRanges = vi.fn((_o: unknown) => [{ startContainer: node, startOffset: 2, endContainer: node, endOffset: 4, collapsed: false }]);
     const sel = { toString: () => '', rangeCount: 0, getComposedRanges };
     const spy = vi.spyOn(document, 'getSelection').mockReturnValue(sel as unknown as Selection);
-    new Scanner(overlay, { modifier: 'Shift', onHit: vi.fn() });
+    new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit: vi.fn() });
     overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     await wait(10);
     spy.mockRestore();
@@ -116,7 +118,7 @@ describe('Scanner', () => {
     outside.textContent = '関係ない文章';
     document.body.appendChild(outside);
     const fake = (o: Partial<Selection>) => vi.spyOn(document, 'getSelection').mockReturnValue({ rangeCount: 1, isCollapsed: false, toString: () => '関係ない', getRangeAt: () => document.createRange(), ...o } as unknown as Selection);
-    new Scanner(overlay, { modifier: 'Shift', onHit: vi.fn() });
+    new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit: vi.fn() });
     let spy = fake({ anchorNode: outside.firstChild });
     overlay.element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     spy.mockRestore();
@@ -140,7 +142,7 @@ describe('Scanner', () => {
     overlay.show({ start: 0, end: 1, text: '猫' });
     const node = firstText(overlay.element);
     const onHit = vi.fn();
-    const scanner = new Scanner(overlay, { modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
+    const scanner = new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
     const move = () => overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, shiftKey: true, bubbles: true }));
     move(); await wait(80);
     move(); await wait(80);
@@ -158,7 +160,7 @@ describe('Scanner', () => {
     const { overlay, popup } = setup();
     overlay.show({ start: 0, end: 1, text: '猫' });
     const node = firstText(overlay.element);
-    const scanner = new Scanner(overlay, {
+    const scanner = new Scanner(overlay, { segmenter: noSeg,
       modifier: 'Shift', caretFromPoint: () => ({ node, offset: 0 }),
       onHit: (h) => popup.open(h.results, h.rect, { onAdd: async () => {}, existingCount: async () => 0 }),
     });
@@ -183,10 +185,42 @@ describe('Scanner', () => {
     overlay.show(cue);
     const node = firstText(overlay.element);
     const onHit = vi.fn();
-    new Scanner(overlay, { modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
+    new Scanner(overlay, { segmenter: noSeg, modifier: 'Shift', onHit, caretFromPoint: () => ({ node, offset: 0 }) });
     overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, shiftKey: true, bubbles: true }));
     await wait(80);
     expect(onHit).toHaveBeenCalledTimes(1);
     expect(onHit.mock.calls[0][0]).toMatchObject({ results: [hit], cue });
+  });
+
+  describe('word segments', () => {
+    const segs = async () => [
+      { start: 0, end: 2, word: true }, { start: 2, end: 3, word: true }, { start: 3, end: 4, word: false },
+    ];
+    const lookups = () => sendMessage.mock.calls.map((c) => (c[0] as { payload: { text: string } }).payload.text);
+
+    it('hovering the 2nd character of a word looks up the whole word from its start', async () => {
+      const { overlay } = setup();
+      overlay.show({ start: 0, end: 1, text: '学校に。' });
+      const node = firstText(overlay.element);
+      new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), segmenter: segs, caretFromPoint: () => ({ node, offset: 1 }) });
+      overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
+      await wait(150);
+      expect(lookups()).toEqual(['学校に。']);
+    });
+
+    it('moving within the same word does not start a new lookup; the next word does', async () => {
+      const { overlay } = setup();
+      overlay.show({ start: 0, end: 1, text: '学校に。' });
+      const node = firstText(overlay.element);
+      let off = 0;
+      new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), segmenter: segs, caretFromPoint: () => ({ node, offset: off }) });
+      const move = async (o: number) => { off = o; overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: o, clientY: 1, bubbles: true })); await wait(150); };
+      await move(0); await move(1);
+      expect(lookups()).toEqual(['学校に。']);
+      await move(2);
+      expect(lookups()).toEqual(['学校に。', 'に。']);
+      await move(3); // punctuation: nothing
+      expect(lookups()).toHaveLength(2);
+    });
   });
 });

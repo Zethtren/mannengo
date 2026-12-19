@@ -1,4 +1,4 @@
-import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult, UserFacingAction } from './types';
+import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult, Segment, UserFacingAction } from './types';
 
 export interface MessageMap {
   'lookup':            { req: { text: string };                    res: LookupResult[] };
@@ -14,6 +14,7 @@ export interface MessageMap {
   'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
   'settings.open':     { req: {};                                  res: void };
   'tab.id':            { req: {};                                  res: number };   // sender's tab (content scripts can't see it)
+  'segment':           { req: { text: string };                    res: Segment[] }; // split a subtitle line into words
 }
 export type MessageType = keyof MessageMap;
 export type Envelope<T extends MessageType = MessageType> = { type: T; payload: MessageMap[T]['req'] };

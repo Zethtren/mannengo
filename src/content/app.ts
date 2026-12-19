@@ -301,7 +301,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
 
     const render = () => {
       const cue = store.at(video.currentTime);
-      if (cue !== overlay.cue) overlay.show(cue);
+      if (cue !== overlay.cue) { overlay.show(cue); if (cue?.text) void scanner.prefetch(cue.text); }
     };
     // Hide the site's own captions only while we actually have cues to show instead, so e.g.
     // YouTube viewers with English captions keep them.

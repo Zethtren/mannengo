@@ -38,3 +38,5 @@ export type UserFacingAction = 'open-settings';
 export class UserFacingError extends Error {
   constructor(message: string, public fix?: string, public action?: UserFacingAction) { super(message); this.name = 'UserFacingError'; }
 }
+/** A span of a subtitle line, in UTF-16 offsets. `word` = the dictionary knows it. */
+export interface Segment { start: number; end: number; word: boolean }

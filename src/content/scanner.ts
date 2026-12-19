@@ -3,7 +3,7 @@
 // forward a bounded number of characters, verifying the caret actually sits on the hovered glyph.
 import { send } from '../shared/messaging';
 import type { Settings } from '../shared/settings';
-import type { Cue, LookupResult } from '../shared/types';
+import type { Cue, LookupResult, Segment } from '../shared/types';
 import type { Overlay } from './overlay';
 
 export interface Caret { node: Node; offset: number }
@@ -11,6 +11,7 @@ export type CaretFromPoint = (x: number, y: number, root: ShadowRoot | Document)
 export interface ScanHit { text: string; node: Text; offset: number }
 
 const THROTTLE_MS = 50;
+const MAX_SCAN = 20;
 /** Plain-hover mode: look up only once the pointer settles, so sweeping to the popup doesn't replace it. */
 const HOVER_REST_MS = 90;
 const OVERLAY_SELECTOR = '[data-km-overlay]';
@@ -110,7 +111,11 @@ export interface ScannerOptions {
   modifier: Settings['scanModifier'];
   onHit(hit: { results: LookupResult[]; rect: DOMRect; cue: Cue }): void;
   caretFromPoint?: CaretFromPoint;
+  /** Splits a line into words (default: the background's 'segment'); null/throw = scan from the caret. */
+  segmenter?: (text: string) => Promise<Segment[] | null>;
 }
+
+const SEGMENT_CACHE_MAX = 32;
 
 export class Scanner {
   private modifier: Settings['scanModifier'];
@@ -122,6 +127,7 @@ export class Scanner {
   private seq = 0;
   private readonly root: ShadowRoot;
   private readonly el: HTMLElement;
+  private readonly segments = new Map<string, Promise<Segment[] | null>>();
 
   constructor(private readonly overlay: Overlay, private readonly opts: ScannerOptions) {
     this.modifier = opts.modifier;
@@ -165,7 +171,7 @@ export class Scanner {
 
   private scheduleRest(p: { x: number; y: number }): void {
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.timer = null; this.scan(p.x, p.y); }, HOVER_REST_MS);
+    this.timer = setTimeout(() => { this.timer = null; void this.scan(p.x, p.y); }, HOVER_REST_MS);
   }
 
   private schedule(p: { x: number; y: number }): void {
@@ -177,19 +183,42 @@ export class Scanner {
       this.lastScanAt = Date.now();
       const q = this.pending;
       this.pending = null;
-      if (q) this.scan(q.x, q.y);
+      if (q) void this.scan(q.x, q.y);
     }, delay);
   }
 
-  private scan(x: number, y: number): void {
+  /** Word segments of a line (cached); start fetching early, e.g. when a cue is shown. */
+  prefetch(text: string): Promise<Segment[] | null> {
+    let p = this.segments.get(text);
+    if (!p) {
+      const seg = this.opts.segmenter ?? ((t: string) => send('segment', { text: t }));
+      p = seg(text).catch((e) => { console.warn('[kotoba-mine] segment failed', e); return null; });
+      this.segments.set(text, p);
+      if (this.segments.size > SEGMENT_CACHE_MAX) this.segments.delete(this.segments.keys().next().value!);
+    }
+    return p;
+  }
+
+  private async scan(x: number, y: number): Promise<void> {
     const cue = this.overlay.cue;
     if (!cue) return;
-    const hit = scanTextAt(this.root, x, y, 20, this.opts.caretFromPoint);
+    const hit = scanTextAt(this.root, x, y, MAX_SCAN, this.opts.caretFromPoint);
     if (!hit) return;
-    const key = `${hit.offset}\u0000${hit.text}`;
-    if (key === this.lastKey) return; // still on the same glyph
+    let { text, offset } = hit;
+    // Like Yomitan's parser: the hovered character belongs to a word; look that whole word up
+    // from its start, so every character of 学校 gives 学校 (not 校 for the second one).
+    const segs = await this.prefetch(hit.node.data);
+    if (this.overlay.cue !== cue) return;
+    if (segs?.length) {
+      const seg = segs.find((s) => offset >= s.start && offset < s.end);
+      if (!seg || !seg.word) { this.lastKey = ''; return; }
+      offset = seg.start;
+      text = hit.node.data.slice(offset).split('\n')[0].slice(0, MAX_SCAN);
+    }
+    const key = `${offset}\u0000${text}`;
+    if (key === this.lastKey) return; // still on the same word/glyph
     this.lastKey = key;
-    void this.lookup(hit.text, cue, (results) => this.rangeRect(hit.node, hit.offset, results[0].matchedText.length));
+    void this.lookup(text, cue, (results) => this.rangeRect(hit.node, offset, results[0].matchedText.length));
   }
 
   /** Clear the "same glyph" memo, e.g. when the popup closes, so re-hovering reopens it. */

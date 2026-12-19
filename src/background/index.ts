@@ -3,6 +3,7 @@ import { enrich, testConnection } from '../ai/connector';
 import { addMinedNote, anki, countExisting, deckNames, ensureModel, updateFields } from '../anki/client';
 import { buildFields, buildMedia } from '../anki/fields';
 import { lookup } from '../dictionary/lookup';
+import { segment } from '../dictionary/segment';
 import { fetchShardLoader } from '../dictionary/shardLoader';
 import { braveProvider } from '../imagesearch/brave';
 import { fetchJimakuCues, searchJimaku } from '../jimaku/client';
@@ -34,6 +35,7 @@ browser.tabs.onRemoved.addListener((tabId) => {
 // Registered synchronously at top level so Safari can wake the worker for messages.
 handle({
   'lookup': ({ text }) => lookup(text, loader),
+  'segment': ({ text }) => segment(text, (t) => lookup(t, loader)),
   'anki.status': async () => {
     const { ankiUrl } = await loadSettings();
     try {
