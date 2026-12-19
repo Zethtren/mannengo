@@ -18,6 +18,8 @@ import { Scanner } from './scanner';
 const AUDIO_PAD_S = 0.25;
 /** DOM sites: send the late context after this many following cues, or this much playback. */
 const LATE_CONTEXT_PLAYBACK_S = 20;
+/** YouTube: treat a pending clip as final once playback is this far past its end without capture. */
+const AUDIO_STALL_S = 1.5;
 /** Child frames stop looking for a <video> after this long (ads, widgets). */
 const SUBFRAME_VIDEO_TIMEOUT_MS = 30_000;
 
@@ -52,6 +54,14 @@ interface Session {
   teardown: (() => void)[];
 }
 
+/** The mousedown landed on the video or on site UI layered over it. */
+function overPlayer(video: HTMLVideoElement, e: MouseEvent): boolean {
+  if (e.target === video) return true;
+  const r = video.getBoundingClientRect();
+  return r.width > 0 && r.height > 0
+    && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+}
+
 export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteController {
   const doc = opts.doc ?? document;
   const win = doc.defaultView ?? window;
@@ -65,7 +75,6 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   let pausedByUs = false;
   let recorder: AudioRecorder | null = null;
   let recorderPending = false;
-  const lateContext = new Set<() => void>(); // each entry flushes (sends) and stops one watcher
   const stops: (() => void)[] = [];
 
   // --- video discovery ---------------------------------------------------------------------
@@ -126,38 +135,74 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     try { void Promise.resolve(v.play()).catch(() => {}); } catch { /* ignore */ }
   };
 
-  // --- late context for DOM sites ----------------------------------------------------------
+  // --- late completion (DOM-site context, YouTube audio) -----------------------------------
+  //
+  // 'mine' adds the note at once. When the context (DOM sites) or the audio (YouTube, still in the
+  // future at Add time) isn't final yet, exactly one 'mine.context' follows carrying the final
+  // MineRequest; the background keeps no state in between. Pending follow-ups are flushed with
+  // whatever is available on navigation / teardown / pagehide.
 
-  const watchLateContext = (noteId: number, cue: Cue, video: HTMLVideoElement) => {
+  interface AudioPlan {
+    rec: AudioRecorder;
+    audio?: [number, number];   // media-time range still missing for the sentence clip
+    context?: [number, number]; // ... and for the context clip
+  }
+
+  /** Final 'mine.context' message; pending clips are cut from whatever is buffered now. */
+  const sendCompletion = (noteId: number, req: MineRequest, plan: AudioPlan | null) => {
+    const final: MineRequest = { ...req, contextComplete: true, audioPending: false };
+    if (plan?.audio) { const a = plan.rec.clip(...plan.audio, true); if (a) final.audio = a; }
+    if (plan?.context) { const c = plan.rec.clip(...plan.context, true); if (c) final.contextAudio = c; }
+    // The sentence clip already went out with 'mine'; only resend it if the AI needs it as fallback.
+    if (plan && !plan.audio && final.contextAudio) delete final.audio;
+    send('mine.context', { noteId, context: final.context, req: final })
+      .catch((e) => console.warn('[kotoba-mine] late completion', e));
+  };
+
+  const followUps = new Set<() => void>(); // each entry flushes (sends) and stops one watcher
+
+  const watchFollowUp = (noteId: number, req: MineRequest, video: HTMLVideoElement, plan: AudioPlan | null) => {
     const n = settings.contextLines;
+    const { cue } = req;
     const startedAt = video.currentTime;
+    const audioEnd = Math.max(plan?.audio?.[1] ?? -Infinity, plan?.context?.[1] ?? -Infinity);
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       offStore();
       video.removeEventListener('timeupdate', check);
-      lateContext.delete(finish);
-      const { before, after } = store.context(cue, n);
-      send('mine.context', { noteId, context: [...before, ...after] })
-        .catch((e) => console.warn('[kotoba-mine] late context', e));
+      followUps.delete(finish);
+      let context = req.context;
+      if (!req.contextComplete) {
+        const { before, after } = store.context(cue, n);
+        context = [...before, ...after];
+      }
+      sendCompletion(noteId, { ...req, context }, plan);
     };
     const check = () => {
-      if (store.context(cue, n).after.length >= n || video.currentTime - startedAt >= LATE_CONTEXT_PLAYBACK_S) finish();
+      const contextDone = req.contextComplete
+        || store.context(cue, n).after.length >= n
+        || video.currentTime - startedAt >= LATE_CONTEXT_PLAYBACK_S;
+      // Captured up to the clip end; or playback is well past it (capture stopped, seeked away).
+      const audioDone = !plan
+        || (plan.rec.bufferedEnd ?? -Infinity) >= audioEnd
+        || video.currentTime >= audioEnd + AUDIO_STALL_S;
+      if (contextDone && audioDone) finish();
     };
     const offStore = store.onChange(check);
     video.addEventListener('timeupdate', check);
-    lateContext.add(finish);
+    followUps.add(finish);
     check();
   };
-  const flushLateContext = () => { for (const f of [...lateContext]) f(); };
+  const flushFollowUps = () => { for (const f of [...followUps]) f(); };
 
   // --- mining ------------------------------------------------------------------------------
 
   const currentMedia = async (): Promise<MediaInfo> =>
     media ?? (await requestTopMediaInfo()) ?? { site: adapter.id, url: win.location.href, showTitle: doc.title || adapter.id };
 
-  const mineEntry = async (entry: DictEntry, matchedText: string, cue: Cue): Promise<void> => {
+  const mineEntry = async (entry: DictEntry, matchedText: string, cue: Cue, result?: LookupResult): Promise<void> => {
     const s = session;
     if (!s) throw new Error('The video is no longer available.');
     const { before, after } = store.context(cue, settings.contextLines);
@@ -168,17 +213,34 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       media: await currentMedia(),
       timestamp: Date.now(),
     };
+    const alternatives = result?.entries.filter((e) => e.id !== entry.id) ?? [];
+    if (alternatives.length) req.alternatives = alternatives;
+    let plan: AudioPlan | null = null;
     if (adapter.capturesMedia) {
       const off = store.offset; // cue time -> media time
       const shot = captureFrame(s.video);
       if (shot) req.screenshot = shot;
-      const audio = recorder?.clip(cue.start + off - AUDIO_PAD_S, cue.end + off + AUDIO_PAD_S);
-      if (audio) req.audio = audio;
-      const ctx = recorder?.clip((before[0]?.start ?? cue.start - 3) + off, (after.at(-1)?.end ?? cue.end + 3) + off);
-      if (ctx) req.contextAudio = ctx;
+      const rec = recorder;
+      if (rec) {
+        const audioRange: [number, number] = [cue.start + off - AUDIO_PAD_S, cue.end + off + AUDIO_PAD_S];
+        const ctxRange: [number, number] = [(before[0]?.start ?? cue.start - 3) + off, (after.at(-1)?.end ?? cue.end + 3) + off];
+        // A range that ends in the past is cut now (clamped to what is buffered); one that ends
+        // in the future (usual with pause-on-lookup) is sent later by the follow-up.
+        const isPast = (r: [number, number]) => (rec.bufferedEnd ?? -Infinity) >= r[1] || s.video.currentTime >= r[1] + AUDIO_STALL_S;
+        const p: AudioPlan = { rec };
+        if (isPast(audioRange)) req.audio = rec.clip(...audioRange, true); else p.audio = audioRange;
+        if (isPast(ctxRange)) req.contextAudio = rec.clip(...ctxRange, true); else p.context = ctxRange;
+        if (!req.audio) delete req.audio;
+        if (!req.contextAudio) delete req.contextAudio;
+        if (p.audio || p.context) { plan = p; req.audioPending = true; }
+      }
     }
     const { noteId } = await send('mine', req);
-    if (!req.contextComplete && session === s) watchLateContext(noteId, cue, s.video);
+    if ((!req.contextComplete || plan) && session === s && !disposed) {
+      watchFollowUp(noteId, req, s.video, plan);
+    } else if (plan) {
+      sendCompletion(noteId, req, plan); // session went away while adding: complete with what we have
+    }
   };
 
   const onHit = (h: ScanHitEvent): PopupHandlers | null => {
@@ -189,7 +251,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       pausedByUs = true;
     }
     const handlers: PopupHandlers = {
-      onAdd: (entry, matchedText) => mineEntry(entry, matchedText, h.cue),
+      onAdd: (entry, matchedText, result) => mineEntry(entry, matchedText, h.cue, result),
       existingCount: (word) => send('anki.countExisting', { word }),
     };
     s.popup.open(h.results, h.rect, handlers);
@@ -203,7 +265,13 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     const overlay = new Overlay(mounted.root, settings);
     const popup = new Popup(mounted.root);
     const scanner = new Scanner(overlay, { modifier: settings.scanModifier, onHit: (h) => { onHit(h); } });
-    popup.onClose = () => { scanner.reset(); resume(); };
+    popup.onClose = (click) => {
+      scanner.reset();
+      // A click on the player (video or the site's controls over it) is the site's to handle: it
+      // toggles playback itself, so resuming here would get undone. Just forget our pause.
+      if (click && overPlayer(video, click)) pausedByUs = false;
+      else resume();
+    };
 
     const render = () => {
       const cue = store.at(video.currentTime);
@@ -253,7 +321,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   };
 
   const resetCues = () => {
-    flushLateContext(); // send what we have before the cues go away
+    flushFollowUps(); // send what we have before the cues (and the recorder) go away
     store.clear();
     store.offset = 0;
   };
@@ -315,6 +383,10 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     openSession(video);
     stops.push(watchNavigation(adapter, onNavigate, { intervalMs: pollMs, doc }));
     if (!isTop) stops.push(onTopNavigation((m) => onNavigate(m, 'url'), win));
+    // Closing the tab or leaving the page: send pending follow-ups with what we have.
+    const onPageHide = () => flushFollowUps();
+    win.addEventListener('pagehide', onPageHide);
+    stops.push(() => win.removeEventListener('pagehide', onPageHide));
     const alive = setInterval(() => { if (session && !session.video.isConnected) void restart(); }, pollMs);
     stops.push(() => clearInterval(alive));
   })();

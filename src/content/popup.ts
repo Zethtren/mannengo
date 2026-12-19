@@ -2,10 +2,12 @@
 // (GPL-3.0, github.com/yomidevs/yomitan: ext/js/display/display-generator.js). The pitch graph is
 // adapted from ext/js/display/pronunciation-generator.js#createPronunciationGraph and
 // ext/js/language/ja/japanese.js (isMoraPitchHigh, getKanaMorae, getPitchCategory).
+import { send } from '../shared/messaging';
 import { UserFacingError, type DictEntry, type LookupResult } from '../shared/types';
 
 export interface PopupHandlers {
-  onAdd(entry: DictEntry, matchedText: string): Promise<void>;
+  /** `result` is the LookupResult the entry came from (its other entries go to the AI too). */
+  onAdd(entry: DictEntry, matchedText: string, result?: LookupResult): Promise<void>;
   existingCount(word: string): Promise<number>;
 }
 
@@ -109,8 +111,11 @@ export function furigana(headword: string, reading: string): DocumentFragment {
 export class Popup {
   private element: HTMLElement | null = null;
   private generation = 0;
-  /** Called after the popup closes (wire to `scanner.reset()` so re-hovering reopens it). */
-  onClose: (() => void) | null = null;
+  /**
+   * Called after the popup closes (wire to `scanner.reset()` so re-hovering reopens it).
+   * `outsideClick` is the page mousedown that dismissed it, if any.
+   */
+  onClose: ((outsideClick?: MouseEvent) => void) | null = null;
 
   constructor(private readonly root: ShadowRoot) {}
 
@@ -141,9 +146,9 @@ export class Popup {
     this.root.addEventListener('mousedown', this.onRootMouseDown as EventListener);
   }
 
-  close(): void {
+  close(outsideClick?: MouseEvent): void {
     if (!this.teardown()) return;
-    this.onClose?.();
+    this.onClose?.(outsideClick);
   }
 
   /** Remove the popup and its listeners; returns whether one was open. */
@@ -164,7 +169,7 @@ export class Popup {
   // (Open-root environments expose the inner target/path instead; accept that too.)
   private readonly onDocMouseDown = (e: MouseEvent) => {
     if (e.target === this.root.host || (this.element && e.composedPath().includes(this.element))) return;
-    this.close();
+    this.close(e);
   };
 
   // Inside the shadow tree we can see the real path (works for closed roots too).
@@ -264,7 +269,7 @@ export class Popup {
       error.hidden = true;
       error.replaceChildren();
       try {
-        await handlers.onAdd(entry, result.matchedText);
+        await handlers.onAdd(entry, result.matchedText, result);
         add.className = 'km-add km-add-done';
         add.textContent = '✓ Added';
       } catch (e) {
@@ -273,6 +278,14 @@ export class Popup {
         add.textContent = 'Retry';
         error.appendChild(el('p', 'km-error-message', e instanceof Error ? e.message : String(e)));
         if (e instanceof UserFacingError && e.fix) error.appendChild(el('p', 'km-error-fix', e.fix));
+        if (e instanceof UserFacingError && e.action === 'open-settings') {
+          const open = el('button', 'km-open-settings', 'Open Settings');
+          open.type = 'button';
+          open.addEventListener('click', () => {
+            send('settings.open', {}).catch((err) => console.warn('[kotoba-mine] open settings', err));
+          });
+          error.appendChild(open);
+        }
         error.hidden = false;
       }
     });

@@ -51,6 +51,30 @@ export class RingBuffer {
     return out;
   }
 
+  /** Media time of the oldest sample still held, or null when empty. */
+  get bufferedStart(): number | null {
+    const oldest = Math.max(0, this.total - this.buf.length);
+    for (const g of this.segs) {
+      if (g.end <= oldest) continue;
+      if (g.start >= oldest) return g.t0;
+      return g.t0 + ((oldest - g.start) / (g.end - g.start)) * (g.t1 - g.t0);
+    }
+    return null;
+  }
+
+  /** Media time of the newest sample, or null when empty. */
+  get bufferedEnd(): number | null {
+    return this.segs.length ? this.segs[this.segs.length - 1].t1 : null;
+  }
+
+  /** Like slice(), but clamped to what is buffered; null if less than `minSeconds` overlaps. */
+  sliceClamped(from: number, to: number, minSeconds = 0.1): Float32Array | null {
+    const a = this.bufferedStart, b = this.bufferedEnd;
+    if (a === null || b === null) return null;
+    const f = Math.max(from, a + 1e-4), t = Math.min(to, b);
+    return t - f >= minSeconds ? this.slice(f, t) : null;
+  }
+
   clear(): void {
     this.total = 0;
     this.segs = [];

@@ -54,4 +54,21 @@ describe('RingBuffer', () => {
     r.clear();
     expect(r.slice(0, 1)).toBeNull();
   });
+  it('reports the buffered range and clamps slices to it', () => {
+    const r = new RingBuffer(10, 2); // capacity 20 samples = 2 s
+    expect(r.bufferedStart).toBeNull();
+    expect(r.bufferedEnd).toBeNull();
+    expect(r.sliceClamped(0, 1)).toBeNull();
+    r.write(ramp(10), 1);
+    expect(r.bufferedStart).toBeCloseTo(0);
+    expect(r.bufferedEnd).toBe(1);
+    for (let k = 1; k < 5; k++) r.write(ramp(10).map((v) => v + k * 10), k + 1);
+    expect(r.bufferedStart).toBeCloseTo(3); // oldest 2 s kept
+    expect(r.bufferedEnd).toBe(5);
+    expect(r.slice(2, 6)).toBeNull();
+    const c = r.sliceClamped(2, 6)!;
+    expect(c.length).toBe(20);
+    expect(c[0]).toBe(30);
+    expect(r.sliceClamped(6, 8)).toBeNull(); // entirely in the future
+  });
 });

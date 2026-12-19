@@ -64,11 +64,40 @@ describe('Popup', () => {
     popup.open([result(entry())], anchor, handlers({ onAdd }));
     root.querySelector<HTMLButtonElement>('.km-add')!.click();
     await flush(); await flush();
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), '食べた');
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), '食べた', expect.objectContaining({ matchedText: '食べた' }));
+    expect(root.querySelector('.km-open-settings')).toBeNull();
     const text = root.querySelector('.km-popup')!.textContent!;
     expect(text).toContain('Cannot reach Anki');
     expect(text).toContain('webCorsOriginList …');
     expect(root.querySelector('.km-add')!.classList.contains('km-add-error')).toBe(true);
+  });
+
+  it('offers an Open Settings button for the no-deck error', async () => {
+    const browser = (await import('webextension-polyfill')).default as unknown as { runtime: { sendMessage: ReturnType<typeof vi.fn> } };
+    browser.runtime.sendMessage.mockResolvedValue({ ok: true, value: undefined });
+    const { root, popup } = setup();
+    const onAdd = vi.fn(async () => { throw new UserFacingError('Choose a deck in Settings', undefined, 'open-settings'); });
+    popup.open([result(entry())], anchor, handlers({ onAdd }));
+    root.querySelector<HTMLButtonElement>('.km-add')!.click();
+    await flush(); await flush();
+    expect(root.querySelector('.km-popup')!.textContent).toContain('Choose a deck in Settings');
+    const btn = root.querySelector<HTMLButtonElement>('.km-open-settings')!;
+    expect(btn.textContent).toBe('Open Settings');
+    btn.click();
+    expect(browser.runtime.sendMessage).toHaveBeenCalledWith({ type: 'settings.open', payload: {} });
+  });
+
+  it('passes the dismissing page mousedown to onClose', () => {
+    const { popup } = setup();
+    const onClose = vi.fn();
+    popup.onClose = onClose;
+    popup.open([result(entry())], anchor, handlers());
+    const ev = new MouseEvent('mousedown', { bubbles: true, composed: true });
+    document.body.dispatchEvent(ev);
+    expect(onClose).toHaveBeenCalledWith(ev);
+    popup.open([result(entry())], anchor, handlers());
+    popup.close();
+    expect(onClose).toHaveBeenLastCalledWith(undefined);
   });
 
   it('marks the button added on success', async () => {

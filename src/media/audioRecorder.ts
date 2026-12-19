@@ -78,10 +78,14 @@ export class AudioRecorder {
     }
   }
 
-  clip(from: number, to: number): MediaBlob | undefined {
-    const s = this.ring.slice(from, to);
+  /** WAV for media time [from,to]: undefined unless fully buffered, or (clamp) whatever overlaps. */
+  clip(from: number, to: number, clamp = false): MediaBlob | undefined {
+    const s = clamp ? this.ring.sliceClamped(from, to) : this.ring.slice(from, to);
     return s ? encodeWav(s, this.ctx.sampleRate) : undefined;
   }
+
+  /** Media time up to which audio has been captured (null: nothing yet). */
+  get bufferedEnd(): number | null { return this.ring.bufferedEnd; }
 
   dispose(): void {
     this.disposed = true;

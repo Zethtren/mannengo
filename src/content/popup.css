@@ -91,4 +91,9 @@
 .km-error[hidden] { display: none; }
 .km-error p { margin: 0; }
 .km-error-message { color: var(--ctp-red); font-weight: 600; }
+.km-open-settings {
+  margin-top: 6px; padding: 3px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
+  background: var(--ctp-blue); color: var(--ctp-base); border: 0;
+}
+.km-open-settings:hover { background: var(--ctp-teal); }
 .km-error-fix { margin-top: 4px !important; color: var(--ctp-subtext0); font-size: 12px; white-space: pre-wrap; user-select: all; }
