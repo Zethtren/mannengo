@@ -40,6 +40,14 @@ describe('RingBuffer', () => {
     r.write(new Float32Array(128), 20);
     expect(r.slice(0, 1)).toBeNull();
   });
+  it('ignores writes whose media time does not advance (paused)', () => {
+    const r = new RingBuffer(8000, 30);
+    r.write(Float32Array.from({ length: 80000 }, (_, i) => i + 1), 10);
+    for (let k = 0; k < 40; k++) r.write(new Float32Array(8000), 10);
+    const s = r.slice(7, 9)!;
+    expect(s.length).toBe(16000);
+    expect(s[0]).toBe(56001);
+  });
   it('clear() empties', () => {
     const r = new RingBuffer(8000, 30);
     r.write(new Float32Array(8000), 1);

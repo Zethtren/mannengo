@@ -30,6 +30,7 @@ registerProcessor('${WORKLET_NAME}', KotobaTap);`;
 export class AudioRecorder {
   private tap: AudioNode | null = null;
   private disposed = false;
+  private lastTime = NaN;
   private path: 'worklet' | 'scriptprocessor' | 'none' = 'none';
 
   private constructor(
@@ -39,24 +40,37 @@ export class AudioRecorder {
     private readonly ring: RingBuffer,
   ) {}
 
+  /** Must be called from inside a user-gesture handler (keydown/click), or the AudioContext cannot start. */
   static async create(video: HTMLVideoElement): Promise<AudioRecorder | null> {
+    let created: AudioContext | undefined;
     try {
       const v = video as Tapped;
       let ctx = v.__kmCtx, src = v.__kmSrc;
       if (!ctx || ctx.state === 'closed' || !src) {
-        // A media element can only ever get one source node, so it is stored on the element and reused.
         const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        ctx = new Ctor();
+        ctx = created = new Ctor();
+      }
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]);
+      }
+      if (ctx.state !== 'running') {
+        // Capturing the element with a suspended context would silence playback, so don't.
+        log('AudioContext not running (needs a user gesture); audio capture skipped');
+        created?.close().catch(() => {});
+        return null;
+      }
+      if (!src) {
+        // A media element can only ever get one source node, so it is stored on the element and reused.
         src = ctx.createMediaElementSource(v);
         src.connect(ctx.destination);
         v.__kmCtx = ctx; v.__kmSrc = src;
       }
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
       const rec = new AudioRecorder(v, ctx, src, new RingBuffer(ctx.sampleRate, RING_SECONDS));
       await rec.installTap();
       return rec;
     } catch (err) {
       log('audio capture unavailable:', err);
+      created?.close().catch(() => {});
       return null;
     }
   }
@@ -82,7 +96,10 @@ export class AudioRecorder {
   }
 
   private push(mono: Float32Array): void {
-    this.ring.write(mono, this.video.currentTime);
+    const t = this.video.currentTime;
+    if (this.video.paused || t === this.lastTime) return;
+    this.lastTime = t;
+    this.ring.write(mono, t);
   }
 
   private async installTap(): Promise<void> {

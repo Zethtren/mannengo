@@ -19,6 +19,8 @@ export class RingBuffer {
     if (n === 0) return;
     const dur = n / this.sampleRate;
     const last = this.segs[this.segs.length - 1];
+    // Media time did not advance (paused/stalled): drop, so silence cannot evict real audio.
+    if (last && endTime <= last.t1 && last.t1 - endTime <= SEEK_JUMP_SECONDS) return;
     if (last && Math.abs(endTime - (last.t1 + dur)) > SEEK_JUMP_SECONDS) this.clear();
     const prev = this.segs[this.segs.length - 1];
 
