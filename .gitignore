@@ -1,6 +1,12 @@
 node_modules/
 extension/dist/
 data/raw/
-.superpowers/
-.DS_Store
 data/dict/
+.superpowers/
+.claude/worktrees/
+.DS_Store
+
+app/**/build
+app/build
+DerivedData
+xcuserdata

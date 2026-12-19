@@ -12,7 +12,7 @@ mkdirSync(dist, { recursive: true });
 
 const common = { bundle: true, target: 'es2022', logLevel: 'warning', sourcemap: false };
 const entries = [
-  { in: 'src/background/index.ts', out: 'background.js', format: 'esm' },
+  { in: 'src/background/index.ts', out: 'background.js', format: 'iife' },
   { in: 'src/content/main.ts', out: 'content.js', format: 'iife' },
   { in: 'src/content/youtube-main-world.ts', out: 'youtube-main-world.js', format: 'iife' },
   { in: 'src/options/index.ts', out: 'options/index.js', format: 'esm' },
