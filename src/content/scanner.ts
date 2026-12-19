@@ -11,6 +11,8 @@ export type CaretFromPoint = (x: number, y: number, root: ShadowRoot | Document)
 export interface ScanHit { text: string; node: Text; offset: number }
 
 const THROTTLE_MS = 50;
+/** Plain-hover mode: look up only once the pointer settles, so sweeping to the popup doesn't replace it. */
+const HOVER_REST_MS = 90;
 const OVERLAY_SELECTOR = '[data-km-overlay]';
 
 function overlayTextNodes(root: ShadowRoot | Document): { container: Element; nodes: Text[] } | null {
@@ -144,18 +146,27 @@ export class Scanner {
 
   private readonly onMove = (e: MouseEvent) => {
     this.pointer = { x: e.clientX, y: e.clientY };
+    if (this.modifier === 'None') { this.scheduleRest(this.pointer); return; }
     if (!e[MODIFIER_PROP[this.modifier]]) { this.lastKey = ''; return; }
     this.schedule(this.pointer);
   };
 
-  private readonly onLeave = () => { this.pointer = null; this.lastKey = ''; };
+  private readonly onLeave = () => {
+    this.pointer = null; this.lastKey = '';
+    if (this.modifier === 'None' && this.timer) { clearTimeout(this.timer); this.timer = null; }
+  };
 
   /** Pressing the modifier while already hovering scans without needing to move the mouse. */
   private readonly onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== this.modifier || !this.pointer || e.repeat) return;
+    if (this.modifier === 'None' || e.key !== this.modifier || !this.pointer || e.repeat) return;
     this.lastKey = '';
     this.schedule(this.pointer);
   };
+
+  private scheduleRest(p: { x: number; y: number }): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.timer = null; this.scan(p.x, p.y); }, HOVER_REST_MS);
+  }
 
   private schedule(p: { x: number; y: number }): void {
     this.pending = p;

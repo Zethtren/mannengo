@@ -62,6 +62,20 @@ describe('Scanner', () => {
     expect(onHit).not.toHaveBeenCalled();
   });
 
+  it("modifier 'None' looks up on plain hover", async () => {
+    const { overlay } = setup();
+    overlay.show({ start: 0, end: 1, text: '猫' });
+    const node = firstText(overlay.element);
+    new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), caretFromPoint: () => ({ node, offset: 0 }) });
+    overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
+    await wait(80);
+    expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'lookup' }));
+  });
+
+  it("defaults to plain hover (scanModifier 'None')", () => {
+    expect(DEFAULT_SETTINGS.scanModifier).toBe('None');
+  });
+
   for (const text of ['。、！', 'hello world', 'ぬぬぬぬ']) {
     it(`opens nothing when lookup of "${text}" returns []`, async () => {
       const { root, overlay, popup } = setup();

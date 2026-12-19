@@ -83,13 +83,13 @@ export async function initOptions(root: HTMLElement): Promise<void> {
 
   // 3. Lookup
   const mod = el('select', { id: 'scan-modifier' });
-  for (const m of ['Shift', 'Alt', 'Control', 'Meta']) mod.append(el('option', { value: m }, m));
+  for (const m of ['None', 'Shift', 'Alt', 'Control', 'Meta']) mod.append(el('option', { value: m }, m === 'None' ? 'None (plain hover)' : `Hold ${m}`));
   mod.value = s.scanModifier;
   const pause = input('pause-lookup', 'checkbox', '');
   pause.checked = s.pauseOnLookup;
   onChange(mod, () => void saveSettings({ scanModifier: mod.value as Settings['scanModifier'] }));
   onChange(pause, () => void saveSettings({ pauseOnLookup: pause.checked }));
-  section('Lookup', row('Scan modifier', mod), row('Pause video on lookup', pause));
+  section('Lookup', row('Hover lookup', mod), row('Pause video on lookup', pause));
 
   // 4. AI
   let ai: AiConfig | null = s.ai;

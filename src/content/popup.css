@@ -14,7 +14,7 @@
   text-shadow: 0 1px 2px var(--ctp-crust);
 }
 .km-overlay[hidden] { display: none; }
-.km-overlay ::selection { background: var(--ctp-surface1); color: var(--ctp-text); }
+.km-overlay ::selection { background: var(--ctp-mauve); color: var(--ctp-base); }
 
 /* --- Popup --- */
 .km-popup {
