@@ -34,6 +34,30 @@ function overlap(a: Set<string>, b: Set<string>): number {
   return n / Math.max(a.size, b.size);
 }
 
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+function normalised(s: string): string {
+  return [...tokens(s)].join('');
+}
+
+function bigrams(s: string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (let i = 0; i < s.length - 1; i++) {
+    const g = s.slice(i, i + 2);
+    m.set(g, (m.get(g) ?? 0) + 1);
+  }
+  return m;
+}
+
+function dice(a: string, b: string): number {
+  if (a.length < 2 || b.length < 2) return a === b && a.length > 0 ? 1 : 0;
+  const ba = bigrams(a);
+  const bb = bigrams(b);
+  let hit = 0;
+  for (const [g, n] of ba) hit += Math.min(n, bb.get(g) ?? 0);
+  return (2 * hit) / (a.length - 1 + (b.length - 1));
+}
+
 export function titleScore(
   media: MediaInfo,
   entry: { name: string; english_name?: string | null; japanese_name?: string | null },
@@ -41,7 +65,12 @@ export function titleScore(
   const q = tokens(media.showTitle);
   let best = 0;
   for (const n of [entry.name, entry.english_name, entry.japanese_name]) {
-    if (n) best = Math.max(best, overlap(q, tokens(n)));
+    if (!n) continue;
+    let s = overlap(q, tokens(n));
+    if (CJK.test(media.showTitle) || CJK.test(n)) {
+      s = Math.max(s, dice(normalised(media.showTitle), normalised(n)));
+    }
+    best = Math.max(best, s);
   }
   return best;
 }

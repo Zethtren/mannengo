@@ -19,7 +19,10 @@ function requireKey(key: string): void {
 async function get(key: string, url: string): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { Authorization: key } });
+    let host = '';
+    try { host = new URL(url).hostname; } catch { /* relative or invalid: no auth */ }
+    const trusted = host === 'jimaku.cc' || host.endsWith('.jimaku.cc');
+    res = await fetch(url, trusted ? { headers: { Authorization: key } } : {});
   } catch {
     throw new UserFacingError('Could not reach Jimaku', 'Check your internet connection');
   }
@@ -75,7 +78,13 @@ export async function fetchJimakuCues(
   let name = file.name;
   if (extOf(name) === 'zip') {
     const files = unzipSync(bytes);
-    const names = Object.keys(files).filter((n) => ['srt', 'ass', 'vtt'].includes(extOf(n)));
+    const names = Object.keys(files).filter(
+      (n) =>
+        ['srt', 'ass', 'vtt'].includes(extOf(n)) &&
+        !n.startsWith('__MACOSX/') &&
+        !n.includes('/__MACOSX/') &&
+        !n.split('/').pop()!.startsWith('.'),
+    );
     if (!names.length) throw new UserFacingError('No subtitle files found in zip');
     const pick =
       (episode !== null && names.find((n) => episodeFromFilename(n.split('/').pop()!) === episode)) ||

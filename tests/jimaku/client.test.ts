@@ -44,6 +44,22 @@ describe('fetchJimakuCues', () => {
     expect(await fetchJimakuCues('K', file, 5, parse)).toEqual([{ start: 0, end: 1, text: '五' }]);
     expect(parse.mock.calls[0][1]).toBe('Show - 05.srt');
   });
+  it('does not send Authorization to non-jimaku hosts', async () => {
+    const f = vi.fn(async (_u: string, _i?: RequestInit) => new Response('x'));
+    vi.stubGlobal('fetch', f);
+    await fetchJimakuCues('K', { ...file, name: 'a.srt', url: 'https://evil.example/a.srt' }, null, () => []);
+    expect(f.mock.calls[0][1]?.headers).toBeUndefined();
+    await fetchJimakuCues('K', { ...file, name: 'a.srt', url: 'https://jimaku.cc/a.srt' }, null, () => []);
+    expect(f.mock.calls[1][1]?.headers).toEqual({ Authorization: 'K' });
+  });
+  it('ignores __MACOSX and dot files in zips', async () => {
+    const zip = zipSync({
+      '__MACOSX/._Show - 05.srt': strToU8('junk'), '._Show - 05.srt': strToU8('junk'), 'Show - 05.srt': strToU8('real'),
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(zip)));
+    const parse = vi.fn((t: string, _n: string) => [{ start: 0, end: 1, text: t }]);
+    expect((await fetchJimakuCues('K', file, 5, parse))[0].text).toBe('real');
+  });
   it('falls back to Shift_JIS', async () => {
     const sjis = new Uint8Array([0x82, 0xa0]); // あ
     vi.stubGlobal('fetch', vi.fn(async () => new Response(sjis)));
