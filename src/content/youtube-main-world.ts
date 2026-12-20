@@ -7,6 +7,9 @@ import { isJapaneseTimedText, MESSAGE_SOURCE, type TimedTextMessage } from '../s
 declare global { interface Window { __kotobaMineHooked?: boolean } }
 
 function forward(url: string, body: string): void {
+  let lang = '', kind = '', tlang = '';
+  try { const q = new URL(url).searchParams; lang = q.get('lang') ?? ''; kind = q.get('kind') ?? ''; tlang = q.get('tlang') ?? ''; } catch { /* ignore */ }
+  console.info(`[kotoba-mine] youtube: caption file seen (lang=${lang}${kind ? ` kind=${kind}` : ''}${tlang ? ` tlang=${tlang}` : ''}, ${body.length} bytes)${isJapaneseTimedText(url) ? '' : ' - not Japanese, ignored'}`);
   if (!body || !isJapaneseTimedText(url)) return;
   const msg: TimedTextMessage = { source: MESSAGE_SOURCE, kind: 'timedtext', url, body };
   window.postMessage(msg, window.location.origin);
@@ -24,6 +27,7 @@ function urlOf(input: RequestInfo | URL): string {
 
 if (!window.__kotobaMineHooked) {
   window.__kotobaMineHooked = true;
+  console.info('[kotoba-mine] youtube: caption hook installed');
 
   const origFetch = window.fetch;
   window.fetch = function (this: unknown, ...args: Parameters<typeof fetch>) {
