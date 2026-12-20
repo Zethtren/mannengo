@@ -34,7 +34,7 @@ function outermost(els: Element[]): Element[] {
  */
 export function domCaptionSource(
   selectors: string[], video: HTMLVideoElement, store: CueStore,
-  opts: { root?: Node; deep?: boolean } = {},
+  opts: { root?: Node; deep?: boolean; accept?: (text: string) => boolean } = {},
 ): { dispose(): void } {
   const doc = video.ownerDocument;
   const root = opts.root ?? doc.body ?? doc.documentElement;
@@ -45,7 +45,10 @@ export function domCaptionSource(
   const read = (): string => {
     for (const sel of selectors) {
       const els = opts.deep ? deepQueryAll(doc, sel) : [...doc.querySelectorAll(sel)];
-      if (els.length) return captionText(outermost(els));
+      if (els.length) {
+        const text = captionText(outermost(els));
+        return !opts.accept || opts.accept(text) ? text : '';
+      }
     }
     return '';
   };

@@ -13,6 +13,7 @@ import { loadSettings } from '../shared/settings';
 import { crunchyrollKey } from '../popup/crunchyrollState';
 import { UserFacingError } from '../shared/types';
 import { cachedOnce, lateContext, mine, type MineDeps } from './mine';
+import { registerYoutubeHook } from './youtubeHook';
 
 const loader = fetchShardLoader(browser.runtime.getURL('dict/'));
 
@@ -26,6 +27,8 @@ const deps: MineDeps = {
   enrich,
   searchImages: (key, q) => braveProvider.search(key, q),
 };
+
+void registerYoutubeHook((browser as unknown as { scripting?: Parameters<typeof registerYoutubeHook>[0] }).scripting);
 
 // Per-tab Crunchyroll subtitle state lives in storage.local; drop it when the tab goes away.
 // (tabs.onRemoved needs no "tabs" permission.)

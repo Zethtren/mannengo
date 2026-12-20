@@ -43,13 +43,14 @@ describe('youtube adapter', () => {
     const store = new CueStore();
     const a = youtube.attach(document.createElement('video'), store);
     dispose = a.dispose;
-    expect(a.contextComplete).toBe(true);
+    expect(a.contextComplete).toBe(false); // nothing but (possible) DOM captions yet
     post('https://www.youtube.com/api/timedtext?v=abc&lang=en&fmt=json3');
     expect(store.at(2)).toBeNull();
     post('https://www.youtube.com/api/timedtext?v=other&lang=ja&fmt=json3');
     expect(store.at(2)).toBeNull();
     post('https://www.youtube.com/api/timedtext?v=abc&lang=ja&fmt=json3');
     expect(store.at(2)?.text).toBe('こんにちは');
+    expect(a.contextComplete).toBe(true);
   });
 
   it('replays a timedtext that arrived before (re-)attach for the same video', () => {
@@ -57,6 +58,46 @@ describe('youtube adapter', () => {
     const store = new CueStore();
     dispose = youtube.attach(document.createElement('video'), store).dispose;
     expect(store.at(4)?.text).toBe('猫が好きです');
+  });
+
+  describe('DOM caption fallback (when the timedtext hook delivers nothing)', () => {
+    const caption = (text: string) => {
+      document.body.innerHTML = `<div class="ytp-caption-window-container"><div class="caption-window"><span class="captions-text"><span class="ytp-caption-segment">${text}</span></span></div></div>`;
+    };
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    beforeEach(() => { document.body.innerHTML = ''; });
+
+    it('reads Japanese captions YouTube displays, with context incomplete', async () => {
+      history.replaceState({}, '', '/watch?v=dom1');
+      const store = new CueStore();
+      const a = youtube.attach(document.createElement('video'), store);
+      dispose = a.dispose;
+      caption('猫が好きです'); await tick();
+      expect(store.at(0)?.text).toBe('猫が好きです');
+      expect(a.contextComplete).toBe(false);
+    });
+
+    it('ignores non-Japanese captions', async () => {
+      history.replaceState({}, '', '/watch?v=dom2');
+      const store = new CueStore();
+      dispose = youtube.attach(document.createElement('video'), store).dispose;
+      caption('I like cats'); await tick();
+      expect(store.size).toBe(0);
+    });
+
+    it('switches to the timedtext track once it arrives and stops reading the DOM', async () => {
+      history.replaceState({}, '', '/watch?v=dom3');
+      const store = new CueStore();
+      const a = youtube.attach(document.createElement('video'), store);
+      dispose = a.dispose;
+      caption('仮の字幕'); await tick();
+      post('https://www.youtube.com/api/timedtext?v=dom3&lang=ja&fmt=json3');
+      expect(store.at(2)?.text).toBe('こんにちは');
+      expect(a.contextComplete).toBe(true);
+      caption('後の字幕'); await tick();
+      expect(store.at(2)?.text).toBe('こんにちは');
+      expect(store.size).toBe(3); // just the timedtext cues
+    });
   });
 
   it('mediaInfo reads head meta when og:url names the current video', () => {

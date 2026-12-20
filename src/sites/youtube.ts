@@ -4,6 +4,11 @@ import type { CueStore } from '../subtitles/cueStore';
 import type { Cue, MediaInfo } from '../shared/types';
 import type { SiteAdapter } from './adapter';
 import { hostIs, largestVideo } from './dom';
+import { domCaptionSource } from './domCaptions';
+
+/** YouTube's own rendered caption lines (the DOM fallback reads these). */
+export const YOUTUBE_CAPTION_SELECTORS = ['.ytp-caption-window-container .caption-window', '.ytp-caption-segment'];
+const HAS_JAPANESE = /[ぁ-ゖァ-ヺ一-鿿々]/;
 import { isJapaneseTimedText, isTimedTextMessage, timedTextVideoId } from './youtubeTimedtext';
 
 interface Json3 { events?: { tStartMs?: number; dDurationMs?: number; segs?: { utf8?: string }[] }[] }
@@ -81,21 +86,34 @@ export const youtube: SiteAdapter = {
     const thumbnailUrl = headFresh ? findThumbnail(doc) : id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined;
     return { site: 'youtube', url, showTitle: title, thumbnailUrl };
   },
-  attach(_video: HTMLVideoElement, store: CueStore) {
+  attach(video: HTMLVideoElement, store: CueStore) {
     listen();
+    // Fallback: until the player's caption file reaches us (the page hook can be blocked), read
+    // the Japanese captions YouTube displays, like the Netflix adapter does. The full track,
+    // once it arrives, replaces those cues and the DOM reader stops.
+    let dom: { dispose(): void } | null = domCaptionSource(YOUTUBE_CAPTION_SELECTORS, video, store, { accept: (t) => HAS_JAPANESE.test(t) });
+    let fromTrack = false;
     const accept = (id: string | null, body: string) => {
       const now = currentVideoId();
       if (id && now && id !== now) return; // previous video's track arriving late
       const cues = parseJson3(body);
       console.info(`[kotoba-mine] youtube: parsed ${cues.length} subtitle lines`);
-      if (cues.length) store.set(cues);
+      if (!cues.length) return;
+      dom?.dispose(); dom = null;
+      fromTrack = true;
+      store.set(cues);
     };
     const vid = currentVideoId();
     const cached = vid ? latest.get(vid) : undefined;
     if (cached) accept(vid, cached);
     subscribers.add(accept);
-    return { dispose: () => { subscribers.delete(accept); }, contextComplete: true };
+    return {
+      dispose: () => { subscribers.delete(accept); dom?.dispose(); dom = null; },
+      // Read live by the miner: DOM-read cues only know the lines seen so far.
+      get contextComplete() { return fromTrack; },
+    };
   },
-  nativeCaptionCss: '.ytp-caption-window-container, .caption-window { display: none !important; }',
+  // opacity (not display:none) keeps YouTube rendering caption text for the DOM fallback.
+  nativeCaptionCss: '.ytp-caption-window-container, .caption-window { opacity: 0 !important; }',
   capturesMedia: true,
 };
