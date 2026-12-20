@@ -118,3 +118,29 @@ describe('options page', () => {
     expect(root.querySelector<HTMLButtonElement>('#clear-saved')!.disabled).toBe(true);
   });
 });
+
+describe('options page: backup', () => {
+  it('imports a backup file, saves its settings and re-renders with them', async () => {
+    current = structuredClone(DEFAULT_SETTINGS);
+    const root = await mount();
+    const backup = { format: 'kotoba-mine-backup', version: 1, exportedAt: 1, settings: { ...DEFAULT_SETTINGS, jimakuKey: 'restored-key' }, shows: {} };
+    saveSettings.mockImplementationOnce(async (p) => { current = { ...current, ...p } as Settings; return current; });
+    const file = root.querySelector('#backup-import') as HTMLInputElement;
+    Object.defineProperty(file, 'files', { value: [{ text: async () => JSON.stringify(backup) }], configurable: true });
+    change(file);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ jimakuKey: 'restored-key' }));
+    expect((root.querySelector('#backup-result') as HTMLElement).textContent).toMatch(/restored/);
+  });
+
+  it('reports a wrong file without changing settings', async () => {
+    const root = await mount();
+    saveSettings.mockClear();
+    const file = root.querySelector('#backup-import') as HTMLInputElement;
+    Object.defineProperty(file, 'files', { value: [{ text: async () => '{"nope":1}' }], configurable: true });
+    change(file);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect((root.querySelector('#backup-result') as HTMLElement).textContent).toMatch(/not a Kotoba Mine settings file/);
+  });
+});

@@ -3,6 +3,7 @@ import { ADAPTERS } from '../ai/adapters';
 import { loadSettings, saveSettings, type Settings } from '../shared/settings';
 import { clearSaved, savedSummary, type SavedSummary } from '../jimaku/cache';
 import { send } from '../shared/messaging';
+import { exportBackup, importBackup } from '../shared/backup';
 import type { AiConfig, AiProviderId } from '../shared/types';
 
 type Attrs = Record<string, string>;
@@ -166,6 +167,36 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   const saveImg = () => void saveSettings({ imageSearch: { enabled: imgOn.checked, provider: 'brave', apiKey: brave.value.trim() } });
   onChange(imgOn, saveImg); onChange(brave, saveImg);
   section('Image search', row('Enable image search', imgOn), row('Brave API key', brave));
+
+  // 6. Backup: settings can be lost when Safari sees a rebuilt (unsigned) extension as new.
+  const exportBtn = el('button', { id: 'backup-export', type: 'button' }, 'Export settings…');
+  const importFile = input('backup-import', 'file', '', { accept: 'application/json,.json' });
+  const importBtn = el('button', { id: 'backup-import-btn', type: 'button' }, 'Import settings…');
+  const backupResult = el('span', { id: 'backup-result', class: 'result' });
+  importFile.hidden = true;
+  exportBtn.addEventListener('click', async () => {
+    try {
+      const blob = new Blob([await exportBackup()], { type: 'application/json' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'kotoba-mine-settings.json' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      backupResult.className = 'result ok'; backupResult.textContent = 'Saved kotoba-mine-settings.json to Downloads';
+    } catch (e) { backupResult.className = 'result bad'; backupResult.textContent = msg(e); }
+  });
+  importBtn.addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', async () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    try {
+      const shows = await importBackup(await file.text(), saveSettings);
+      await initOptions(root); // re-render with the restored values
+      const r = root.querySelector('#backup-result');
+      if (r) { r.className = 'result ok'; r.textContent = `Settings restored${shows ? ` (+ ${shows} remembered show${shows === 1 ? '' : 's'})` : ''}`; }
+    } catch (e) { backupResult.className = 'result bad'; backupResult.textContent = msg(e); }
+  });
+  section('Backup',
+    el('p', { class: 'hint' }, 'Rebuilding or reinstalling Kotoba Mine can reset these settings. Export them to a file and import it after an update. The file contains your API keys: keep it private.'),
+    el('div', { class: 'row' }, exportBtn, importBtn, importFile, backupResult));
 
   if (!(await hasAllSitesAccess())) {
     root.prepend(el('div', { id: 'host-permission-warning', class: 'banner', role: 'alert' },

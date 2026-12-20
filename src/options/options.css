@@ -16,3 +16,4 @@ button:hover { border-color: var(--ctp-mauve); }
 .origin { background: var(--ctp-surface0); border-radius: 6px; padding: 3px 8px; user-select: all; font-size: 12px; }
 button:disabled { opacity: .5; cursor: default; border-color: var(--ctp-surface1); }
 #saved-summary { color: var(--ctp-subtext0); font-size: 13px; }
+.hint { color: var(--ctp-subtext0); font-size: 12px; margin: 0 0 8px; }
