@@ -52,7 +52,7 @@ describe('Popup', () => {
   it('shows the JPDB rank tag only when freq is present', () => {
     const a = setup();
     a.popup.open([result(entry({ freq: 44 }))], anchor, handlers());
-    expect(a.root.querySelector('.km-tag-freq')!.textContent).toBe('JPDB 44');
+    expect(a.root.querySelector('.km-tag-freq')!.textContent).toBe('#44 · very common');
     const b = setup();
     b.popup.open([result(entry())], anchor, handlers());
     expect(b.root.querySelector('.km-tag-freq')).toBeNull();
@@ -140,5 +140,61 @@ describe('Popup', () => {
     expect(root.querySelectorAll('.km-mark')).toHaveLength(1);
     popup.close();
     expect(root.querySelector('.km-mark')).toBeNull();
+  });
+
+  describe('readable entry details', () => {
+    const ADV = 'adverb (fukushi)', VS = 'noun or participle which takes the aux. verb suru', UK = 'word usually written using kana alone';
+    const boutto = entry({
+      headword: 'ぼうっと', reading: 'ぼうっと', pitch: [],
+      senses: [
+        { pos: [ADV, VS], glosses: ['in a daze'], misc: [UK] },
+        { pos: [ADV, VS], glosses: ['dimly'], misc: [UK] },
+      ],
+    });
+    const open = (e: DictEntry, matchedText: string) => {
+      const { root, popup } = setup();
+      popup.open([{ matchedText, dictionaryForm: e.headword, reasons: [], entries: [e] }], anchor, handlers());
+      return root;
+    };
+
+    it('shows short tag labels with the full JMdict description as a tooltip', () => {
+      const root = open(boutto, 'ぼうっと');
+      const pos = [...root.querySelectorAll('.km-pos')] as HTMLElement[];
+      expect(pos.map((p) => p.textContent)).toEqual(['adverb', 'suru verb']);
+      expect(pos[1].title).toBe(VS);
+    });
+
+    it('shows tags shared by every sense once, not on each sense', () => {
+      const root = open(boutto, 'ぼうっと');
+      expect(root.querySelectorAll('.km-pos')).toHaveLength(2);
+      expect(root.querySelectorAll('.km-misc')).toHaveLength(1);
+      expect(root.querySelectorAll('.km-sense .km-pos')).toHaveLength(0);
+    });
+
+    it('explains the JPDB rank in words', () => {
+      const root = open(entry({ freq: 21617 }), '食べる');
+      const f = root.querySelector('.km-tag-freq') as HTMLElement;
+      expect(f.textContent).toBe('#21,617 · uncommon');
+      expect(f.title).toMatch(/JPDB/);
+      expect((open(entry({ freq: 44 }), '食べる').querySelector('.km-tag-freq') as HTMLElement).textContent).toBe('#44 · very common');
+    });
+
+    it('flags a kanji word that only matched the kana in the subtitle and is rarely written in kana', () => {
+      const bouto = entry({ headword: '暴徒', reading: 'ぼうと', freq: 21617, kanaFreq: 44991, senses: [{ pos: ['noun (common) (futsuumeishi)'], glosses: ['rioters'], misc: [] }] });
+      const note = open(bouto, 'ぼうと').querySelector('.km-tag-kana') as HTMLElement;
+      expect(note.textContent).toBe('normally written 暴徒');
+      expect(note.classList.contains('km-tag-warn')).toBe(true);
+    });
+
+    it('marks a kanji word that is commonly written in kana as such', () => {
+      const naru = entry({ headword: '成る', reading: 'なる', freq: 6705, kanaFreq: 16, senses: [{ pos: [], glosses: ['to become'], misc: [UK] }] });
+      const note = open(naru, 'なる').querySelector('.km-tag-kana') as HTMLElement;
+      expect(note.textContent).toBe('usually written in kana');
+      expect(note.classList.contains('km-tag-warn')).toBe(false);
+    });
+
+    it('no kana note when the subtitle had the kanji', () => {
+      expect(open(entry({ headword: '暴徒', reading: 'ぼうと', freq: 21617 }), '暴徒').querySelector('.km-tag-kana')).toBeNull();
+    });
   });
 });

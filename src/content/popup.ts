@@ -4,6 +4,31 @@
 // ext/js/language/ja/japanese.js (isMoraPitchHigh, getKanaMorae, getPitchCategory).
 import { send } from '../shared/messaging';
 import { UserFacingError, type DictEntry, type LookupResult } from '../shared/types';
+import { freqBand, tagLabel } from './tagLabels';
+
+const KANA_ONLY = /^[ぁ-ゖゝゞァ-ヺー-ヾ]+$/;
+const HAS_NON_KANA = /[^ぁ-ゖゝゞァ-ヺー-ヾ]/;
+const USUALLY_KANA = 'word usually written using kana alone';
+
+/**
+ * The subtitle had kana but this entry is a kanji word (matched through its reading). Say whether
+ * that's a normal way to write it, or whether the kanji word is probably a different word that
+ * merely sounds the same (e.g. ぼうと → 暴徒 "rioters").
+ */
+export function kanaUsage(e: DictEntry, matchedText: string): { text: string; title: string; warn: boolean } | null {
+  if (!KANA_ONLY.test(matchedText) || !HAS_NON_KANA.test(e.headword)) return null;
+  const uk = e.senses[0]?.misc.includes(USUALLY_KANA) ?? false;
+  // JPDB's kana rank is mostly how often that kana *string* occurs, so only trust it when the
+  // kana spelling outranks the kanji one (成る/なる); otherwise just say how it's normally written.
+  const kanaOk = uk || (e.kanaFreq !== undefined && e.freq !== undefined && e.kanaFreq <= e.freq);
+  return kanaOk
+    ? { text: 'usually written in kana', title: `Often written in kana as well as ${e.headword}.`, warn: false }
+    : {
+        text: `normally written ${e.headword}`,
+        title: `The subtitle has it in kana; it's normally written ${e.headword}. If the meaning doesn't fit, it's probably a different word that sounds the same.`,
+        warn: true,
+      };
+}
 
 export interface PopupHandlers {
   /** `result` is the LookupResult the entry came from (its other entries go to the AI too). */
@@ -225,9 +250,15 @@ export class Popup {
     const tags = el('div', 'km-tags');
     if (entry.common) tags.appendChild(el('span', 'km-tag km-tag-common', 'common'));
     if (entry.freq !== undefined) {
-      const freq = el('span', 'km-tag km-tag-freq', `JPDB ${entry.freq}`);
-      freq.title = 'JPDB frequency rank (lower = more common)';
+      const freq = el('span', 'km-tag km-tag-freq', `#${entry.freq.toLocaleString('en-US')} · ${freqBand(entry.freq)}`);
+      freq.title = `JPDB frequency rank: the ${entry.freq.toLocaleString('en-US')}th most common word in anime, dramas, novels and games (lower = more common)`;
       tags.appendChild(freq);
+    }
+    const kanaNote = kanaUsage(entry, result.matchedText);
+    if (kanaNote) {
+      const t = el('span', `km-tag km-tag-kana${kanaNote.warn ? ' km-tag-warn' : ''}`, kanaNote.text);
+      t.title = kanaNote.title;
+      tags.appendChild(t);
     }
     if (result.reasons.length) tags.appendChild(el('span', 'km-tag km-reasons', result.reasons.map((r) => `« ${r}`).join(' ')));
     if (tags.childElementCount) article.appendChild(tags);
@@ -247,11 +278,22 @@ export class Popup {
 
     const en = el('section', 'km-section km-en');
     en.appendChild(el('h3', 'km-section-title', 'EN'));
+    // Tags every sense shares are shown once above the list; each sense shows only its own extras.
+    const shared = (pick: (s: DictEntry['senses'][number]) => string[]) =>
+      entry.senses.length > 1 ? pick(entry.senses[0]).filter((t) => entry.senses.every((s) => pick(s).includes(t))) : [];
+    const sharedPos = shared((s) => s.pos), sharedMisc = shared((s) => s.misc);
+    const tag = (cls: string, desc: string) => { const t = el('span', cls, tagLabel(desc)); t.title = desc; return t; };
+    if (sharedPos.length || sharedMisc.length) {
+      const row = el('div', 'km-sense-shared');
+      for (const p of sharedPos) row.appendChild(tag('km-pos', p));
+      for (const m of sharedMisc) row.appendChild(tag('km-misc', m));
+      en.appendChild(row);
+    }
     const ol = el('ol', 'km-senses');
     for (const sense of entry.senses) {
       const li = el('li', 'km-sense');
-      for (const pos of sense.pos) li.appendChild(el('span', 'km-pos', pos));
-      for (const m of sense.misc) li.appendChild(el('span', 'km-misc', m));
+      for (const pos of sense.pos) if (!sharedPos.includes(pos)) li.appendChild(tag('km-pos', pos));
+      for (const m of sense.misc) if (!sharedMisc.includes(m)) li.appendChild(tag('km-misc', m));
       li.appendChild(el('span', 'km-gloss', sense.glosses.join('; ')));
       ol.appendChild(li);
     }

@@ -60,6 +60,10 @@
 .km-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .km-tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--ctp-surface0); color: var(--ctp-subtext0); }
 .km-tag-common { color: var(--ctp-green); }
+.km-tag-kana { color: var(--ctp-teal); }
+.km-tag-warn { color: var(--ctp-peach); }
+.km-sense-shared { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.km-headword ruby { ruby-align: center; }
 .km-tag-freq { background: none; padding: 0 2px; color: var(--ctp-subtext0); font-variant-numeric: tabular-nums; }
 
 .km-pitch { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
