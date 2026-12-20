@@ -198,14 +198,14 @@ describe('Scanner', () => {
     ];
     const lookups = () => sendMessage.mock.calls.map((c) => (c[0] as { payload: { text: string } }).payload.text);
 
-    it('hovering the 2nd character of a word looks up the whole word from its start', async () => {
+    it('hovering the 2nd character of a word looks up exactly that word', async () => {
       const { overlay } = setup();
       overlay.show({ start: 0, end: 1, text: '学校に。' });
       const node = firstText(overlay.element);
       new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), segmenter: segs, caretFromPoint: () => ({ node, offset: 1 }) });
       overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: 1, clientY: 1, bubbles: true }));
       await wait(150);
-      expect(lookups()).toEqual(['学校に。']);
+      expect(lookups()).toEqual(['学校']);
     });
 
     it('moving within the same word does not start a new lookup; the next word does', async () => {
@@ -216,9 +216,9 @@ describe('Scanner', () => {
       new Scanner(overlay, { modifier: 'None', onHit: vi.fn(), segmenter: segs, caretFromPoint: () => ({ node, offset: off }) });
       const move = async (o: number) => { off = o; overlay.element.dispatchEvent(new MouseEvent('mousemove', { clientX: o, clientY: 1, bubbles: true })); await wait(150); };
       await move(0); await move(1);
-      expect(lookups()).toEqual(['学校に。']);
+      expect(lookups()).toEqual(['学校']);
       await move(2);
-      expect(lookups()).toEqual(['学校に。', 'に。']);
+      expect(lookups()).toEqual(['学校', 'に']);
       await move(3); // punctuation: nothing
       expect(lookups()).toHaveLength(2);
     });

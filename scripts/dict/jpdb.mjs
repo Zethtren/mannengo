@@ -17,7 +17,10 @@ export function parseJpdbFreq(rows) {
     if (typeof d === 'number') { put(row[0], d); continue; }
     if (typeof d.reading === 'string') {
       const f = d.frequency;
-      put(`${row[0]}\t${toHiragana(d.reading)}`, typeof f === 'number' ? f : f?.value);
+      const v = typeof f === 'number' ? f : f?.value;
+      put(`${row[0]}\t${toHiragana(d.reading)}`, v);
+      // ㋕ rows: how often this (kanji) word is written in kana. Kept separately as `㋕term\treading`.
+      if (typeof f === 'object' && String(f?.displayValue ?? '').endsWith('㋕')) put(`㋕${row[0]}\t${toHiragana(d.reading)}`, v);
     } else {
       put(row[0], d.value);
     }
@@ -26,7 +29,7 @@ export function parseJpdbFreq(rows) {
 }
 
 /**
- * Attach `freq` (JPDB rank) to entries. Kanji-headword entries join only on their kanji spellings
+ * Attach `freq` (JPDB rank) and `kanaFreq` (rank of the word written in kana) to entries. Kanji-headword entries join only on their kanji spellings
  * plus matching reading; kana-headword entries only on reading-less rows for their kana forms, so a
  * bare kana row (いく) never ranks a kanji word that merely shares the reading.
  */
@@ -35,14 +38,19 @@ export function applyFreq(entries, freq) {
     const kanji = e.kanjiForms ?? [];
     const kanjiHead = kanji.includes(e.headword);
     let best = Infinity;
+    let kana = Infinity;
     if (kanjiHead) {
       const reading = toHiragana(e.reading);
-      for (const s of new Set([e.headword, ...kanji])) best = Math.min(best, freq.get(`${s}\t${reading}`) ?? Infinity);
+      for (const s of new Set([e.headword, ...kanji])) {
+        best = Math.min(best, freq.get(`${s}\t${reading}`) ?? Infinity);
+        kana = Math.min(kana, freq.get(`㋕${s}\t${reading}`) ?? Infinity);
+      }
     } else {
-      const kanaForms = (e.forms ?? []).filter((f) => !kanji.includes(f));
-      for (const s of new Set([e.headword, ...kanaForms])) best = Math.min(best, freq.get(s) ?? Infinity);
+      // Headword only: an alternate kana spelling (ろ for ろう) is often a different, unrelated word.
+      best = kana = freq.get(e.headword) ?? Infinity;
     }
     if (best !== Infinity) e.freq = best;
+    if (kana !== Infinity) e.kanaFreq = kana;
   }
   return entries;
 }

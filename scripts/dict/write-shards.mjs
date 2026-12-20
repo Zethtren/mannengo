@@ -22,7 +22,9 @@ const toHiragana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.c
 export function enrichEntries(entries, accents, jaGlosses) {
   for (const e of entries) {
     const kanji = e.kanjiForms ?? [];
-    const spellings = kanji.length ? [e.headword, ...kanji] : [e.headword, ...(e.forms ?? [])];
+    // Kana-only entries join on the headword only: an alternate kana spelling (ろ for ろう) is
+    // usually a different word, whose glosses/pitch don't belong here.
+    const spellings = kanji.length ? [e.headword, ...kanji] : [e.headword];
     const reading = toHiragana(e.reading);
     for (const s of spellings) {
       if (e.definitionsJa.length === 0 && jaGlosses.has(s)) e.definitionsJa = jaGlosses.get(s);

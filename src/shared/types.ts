@@ -14,6 +14,7 @@ export interface DictEntry {
   pitch: number[];               // downstep positions (Kanjium), may be []
   common: boolean;
   freq?: number;                 // JPDB frequency rank (lower = more frequent); absent = unknown
+  kanaFreq?: number;             // JPDB rank of the word written in kana (= freq for kana headwords)
 }
 export interface LookupResult {
   matchedText: string;           // surface text consumed from the scan string

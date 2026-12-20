@@ -213,7 +213,8 @@ export class Scanner {
       const seg = segs.find((s) => offset >= s.start && offset < s.end);
       if (!seg || !seg.word) { this.lastKey = ''; return; }
       offset = seg.start;
-      text = hit.node.data.slice(offset).split('\n')[0].slice(0, MAX_SCAN);
+      // Just this word: the segmenter already chose the boundaries, so the popup leads with it.
+      text = hit.node.data.slice(seg.start, seg.end);
     }
     const key = `${offset}\u0000${text}`;
     if (key === this.lastKey) return; // still on the same word/glyph

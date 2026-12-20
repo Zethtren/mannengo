@@ -131,67 +131,22 @@ describe('lookup', () => {
   });
 });
 
-describe('lookup: kana word boundaries (reading-only matches of kanji words rank last)', () => {
-  const PRT = 'particle';
-  const uk = (e: DictEntry): DictEntry => ({ ...e, senses: e.senses.map((s) => ({ ...s, misc: ['word usually written using kana alone'] })) });
+describe('lookup: Yomitan order (word boundaries are decided by segment.ts)', () => {
   const fake = fakeLoader([
-    entry(100, 'の', 'の', [PRT], true),
-    entry(101, '鋸', 'のこ', [NOUN]),                 // only reachable through its reading
-    entry(102, 'は', 'は', [PRT], true),
-    entry(103, '羽', 'は', [NOUN], true),             // common kanji word, read は
-    entry(104, 'に', 'に', [PRT], true),
-    entry(105, '担う', 'になう', ["Godan verb with 'u' ending"], true),
-    uk(entry(106, '成る', 'なる', ["Godan verb with 'ru' ending"], true)),
-    entry(107, '猫', 'ねこ', [NOUN], true),
+    entry(102, 'は', 'は', ['particle'], true),
+    entry(103, '羽', 'は', [NOUN], true),
+    entry(101, '鋸', 'のこ', [NOUN]),
+    entry(100, 'の', 'の', ['particle'], true),
   ]);
 
-  it('a particle beats a longer reading-only match (の vs 鋸 のこ)', async () => {
-    const res = await lookup('のことが', fake);
-    expect(res[0].matchedText).toBe('の');
-    expect(ids(res[0])).toEqual([100]);
-    expect(res.flatMap(ids)).toContain(101); // still offered, just later
-  });
-
-  it('a kana-headword entry beats a kanji word with the same reading (は vs 羽)', async () => {
+  it('は: the exact kana headword is listed before 羽 read は', async () => {
     const res = await lookup('は', fake);
-    expect(ids(res[0])).toEqual([102]);
     expect(res.flatMap(ids)).toEqual([102, 103]);
   });
 
-  it('に in になった is the particle, not 担う', async () => {
-    const res = await lookup('になった', fake);
-    expect(res[0].matchedText).toBe('に');
-  });
-
-  it('"usually kana" words still win at full length (なった → 成る)', async () => {
-    const res = await lookup('なった', fake);
-    expect(res[0].matchedText).toBe('なった');
-    expect(ids(res[0])).toEqual([106]);
-  });
-
-  it('kanji text is unaffected', async () => {
-    const res = await lookup('猫が', fake);
-    expect(ids(res[0])).toEqual([107]);
-  });
-});
-
-describe('lookup: which "usually kana" words count as kana-written', () => {
-  const UK = 'word usually written using kana alone';
-  const withMisc = (e: DictEntry, misc: string[][]): DictEntry => ({ ...e, senses: misc.map((m, i) => ({ pos: e.senses[0].pos, glosses: [`g${i}`], misc: m })) });
-  const fake = fakeLoader([
-    entry(200, 'の', 'の', ['particle'], true),
-    withMisc(entry(201, '鋸', 'のこ', [NOUN]), [[UK]]),                      // rare uk word
-    entry(202, 'いけない', 'いけない', ['adjective (keiyoushi)'], true),
-    withMisc(entry(203, '行く', 'いく', ['Godan verb - Iku/Yuku special class'], true), [[], [UK]]), // only a minor sense uk
-  ]);
-
-  it('a rare "usually kana" word does not beat a particle', async () => {
-    expect((await lookup('のこと', fake))[0].matchedText).toBe('の');
-  });
-
-  it('a word with only a minor kana sense ranks after a kana word', async () => {
-    const res = await lookup('いけない', fake);
-    expect(ids(res[0])).toEqual([202]);
+  it('longest match first, like Yomitan (のこ before の)', async () => {
+    const res = await lookup('のこと', fake);
+    expect(res.map((r) => r.matchedText)).toEqual(['のこ', 'の']);
   });
 });
 
@@ -239,13 +194,5 @@ describe('lookup: Yomitan-style ranking with JPDB frequency', () => {
     const res = await lookup('見', fake);
     expect(res[0].dictionaryForm).toBe('見');
     expect(res[0].reasons).toEqual([]);
-  });
-
-  it('frequency does not lift a reading-only kanji match above a particle', async () => {
-    const fake = fakeLoader([
-      withFreq(entry(800, 'の', 'の', ['particle'], true), 1),
-      withFreq(entry(801, '鋸', 'のこ', [NOUN]), 2), // absurdly frequent: still weak tier
-    ]);
-    expect((await lookup('のこと', fake))[0].matchedText).toBe('の');
   });
 });

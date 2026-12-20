@@ -75,6 +75,12 @@ describe('parseJaWiktionary', () => {
 });
 
 describe('enrichEntries joins', () => {
+  it('a kana-only entry does not inherit glosses of its alternate kana spellings (ろう vs ろ)', () => {
+    const e = { id: 9, headword: 'ろう', reading: 'ろう', senses: [], definitionsJa: [] as string[], pitch: [] as number[], common: false, forms: ['ろう', 'ろ'], kanjiForms: [] };
+    const [rou] = enrichEntries([e], new Map(), new Map([['ろ', ['六の略']]]));
+    expect(rou.definitionsJa).toEqual([]);
+  });
+
   const mk = (id: number, headword: string, reading: string, kanjiForms: string[]) => ({
     id, headword, reading, senses: [], definitionsJa: [], pitch: [], common: true,
     forms: [...kanjiForms, reading], kanjiForms,
@@ -130,6 +136,22 @@ describe('JPDB frequency', () => {
     expect(kanaIku.freq).toBe(65);
     expect(coffee.freq).toBe(3296);  // bare kana row, not the 珈琲 reading row
     expect(kanjiNoRow.freq).toBeUndefined(); // bare いく must not leak onto a kanji word
+  });
+
+  it('keeps the written-in-kana rank (㋕) separately as kanaFreq', () => {
+    const m = parseJpdbFreq(rows);
+    const [iku, okonau, kanaIku] = applyFreq([
+      mk(1, '行く', 'いく', ['行く']), mk(2, '行う', 'おこなう', ['行う']), mk(3, 'いく', 'いく', []),
+    ], m);
+    expect(iku.kanaFreq).toBe(65);
+    expect(okonau.kanaFreq).toBeUndefined(); // fixture has no ㋕ row for 行う
+    expect(kanaIku.kanaFreq).toBe(65); // kana headword: same as freq
+  });
+
+  it('kana-headword entries join on their headword only, not alternate kana spellings', () => {
+    const m = parseJpdbFreq([['ろ', 'freq', { value: 9, displayValue: '9㋕' }], ['ろう', 'freq', { value: 900, displayValue: '900㋕' }]]);
+    const [rou] = applyFreq([mk(6, 'ろう', 'ろう', [], ['ろう', 'ろ'])], m);
+    expect(rou.freq).toBe(900);
   });
 });
 
