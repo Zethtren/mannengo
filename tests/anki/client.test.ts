@@ -39,8 +39,8 @@ describe('notes', () => {
     expect(await addMinedNote('http://x', 'D', { Word: 'a' }, {}, 'youtube')).toBe(42);
     const n = bodyOf(f).params.note;
     expect(n.options).toEqual({ allowDuplicate: true, duplicateScope: 'deck' });
-    expect(n.tags).toEqual(['kotoba-mine', 'youtube']);
-    expect(n.modelName).toBe('Kotoba Mine');
+    expect(n.tags).toEqual(['mannengo', 'youtube']);
+    expect(n.modelName).toBe('Mannengo');
   });
   it('updateFields calls updateNoteFields', async () => {
     const f = vi.fn().mockResolvedValue(ok(null));
@@ -52,13 +52,13 @@ describe('notes', () => {
     const f = vi.fn().mockResolvedValue(ok([1, 2]));
     vi.stubGlobal('fetch', f);
     expect(await countExisting('http://x', 'My "Deck"', 'a*b_c')).toBe(2);
-    expect(bodyOf(f).params.query).toBe('deck:"My \\"Deck\\"" "note:Kotoba Mine" "Word:a\\*b\\_c"');
+    expect(bodyOf(f).params.query).toBe('deck:"My \\"Deck\\"" "note:Mannengo" "Word:a\\*b\\_c"');
   });
 });
 
 describe('ensureModel', () => {
   it('skips createModel when present', async () => {
-    const f = vi.fn().mockResolvedValue(ok(['Kotoba Mine']));
+    const f = vi.fn().mockResolvedValue(ok(['Mannengo']));
     vi.stubGlobal('fetch', f);
     await ensureModel('http://x');
     expect(f).toHaveBeenCalledTimes(1);

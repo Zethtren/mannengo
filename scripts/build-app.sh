@@ -14,14 +14,14 @@ fi
 
 npm run build
 
-xcodebuild -project "app/Kotoba Mine/Kotoba Mine.xcodeproj" \
-  -scheme "Kotoba Mine" -configuration Debug \
+xcodebuild -project "app/Mannengo/Mannengo.xcodeproj" \
+  -scheme "Mannengo" -configuration Debug \
   -derivedDataPath "$DERIVED" \
   CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" CODE_SIGN_STYLE=Manual \
   build
 
-APP="$DERIVED/Build/Products/Debug/Kotoba Mine.app"
-APPEX="$APP/Contents/PlugIns/Kotoba Mine Extension.appex"
+APP="$DERIVED/Build/Products/Debug/Mannengo.app"
+APPEX="$APP/Contents/PlugIns/Mannengo Extension.appex"
 
 # The extension's resources are synced by a script phase Xcode doesn't track, so on incremental
 # builds (e.g. only the dictionary changed) Xcode skips re-signing and the signature no longer

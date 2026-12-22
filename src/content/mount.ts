@@ -11,12 +11,12 @@ async function injectStyles(root: ShadowRoot): Promise<void> {
       const url = browser.runtime.getURL(f);
       const res = await fetch(url);
       if (!res.ok) {
-        console.warn(`[kotoba-mine] stylesheet ${url} failed: HTTP ${res.status}`);
+        console.warn(`[mannengo] stylesheet ${url} failed: HTTP ${res.status}`);
         return '';
       }
       return await res.text();
     } catch (e) {
-      console.warn(`[kotoba-mine] could not load ${f}`, e);
+      console.warn(`[mannengo] could not load ${f}`, e);
       return '';
     }
   }));
@@ -42,7 +42,7 @@ function fullscreenElement(): Element | null {
  * element while one exists so the overlay and popup stay visible in fullscreen.
  */
 export function mountRoot(video: HTMLVideoElement): Mounted {
-  const host = document.createElement('kotoba-mine-root');
+  const host = document.createElement('mannengo-root');
   Object.assign(host.style, {
     position: 'fixed', left: '0px', top: '0px', width: '0px', height: '0px',
     margin: '0', padding: '0', border: '0', zIndex: '2147483647', pointerEvents: 'none',
@@ -66,7 +66,7 @@ export function mountRoot(video: HTMLVideoElement): Mounted {
     const replaced = !!fs && /^(VIDEO|IFRAME|CANVAS)$/.test(fs.tagName);
     if (replaced && !warnedReplaced) {
       warnedReplaced = true;
-      console.warn(`[kotoba-mine] fullscreen element is a <${fs!.tagName.toLowerCase()}>; the overlay can't render inside it.`);
+      console.warn(`[mannengo] fullscreen element is a <${fs!.tagName.toLowerCase()}>; the overlay can't render inside it.`);
     }
     const parent = fs && !replaced ? fs : document.body;
     if (host.parentNode !== parent) parent.appendChild(host);

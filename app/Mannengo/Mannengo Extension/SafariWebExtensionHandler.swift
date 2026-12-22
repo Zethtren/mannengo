@@ -1,6 +1,6 @@
 //
 //  SafariWebExtensionHandler.swift
-//  Kotoba Mine Extension
+//  Mannengo Extension
 //
 //  Created by Houston Bova on 12/19/26.
 //

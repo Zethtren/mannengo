@@ -57,7 +57,7 @@ export async function addMinedNote(
       modelName: MODEL_NAME,
       fields,
       options: { allowDuplicate: true, duplicateScope: 'deck' },
-      tags: ['kotoba-mine', site],
+      tags: ['mannengo', site],
       ...(media.picture?.length ? { picture: media.picture } : {}),
       ...(media.audio?.length ? { audio: media.audio } : {}),
     },

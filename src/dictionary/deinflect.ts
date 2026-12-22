@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2024-2026  Yomitan Authors
- * Copyright (C) 2026  Kotoba Mine contributors
+ * Copyright (C) 2026  Mannengo contributors
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

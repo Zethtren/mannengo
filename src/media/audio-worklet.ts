@@ -2,7 +2,7 @@
 declare class AudioWorkletProcessor { readonly port: MessagePort; constructor(); }
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
 
-class KotobaTap extends AudioWorkletProcessor {
+class MannengoTap extends AudioWorkletProcessor {
   process(inputs: Float32Array[][]): boolean {
     const ch = inputs[0];
     if (ch && ch.length) {
@@ -13,4 +13,4 @@ class KotobaTap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('km-tap', KotobaTap);
+registerProcessor('km-tap', MannengoTap);

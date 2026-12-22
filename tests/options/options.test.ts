@@ -93,7 +93,7 @@ describe('options page', () => {
     permissions.contains = vi.fn(async () => false);
     let root = await mount();
     expect(permissions.contains).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
-    expect(root.querySelector('#host-permission-warning')?.textContent).toContain('Safari → Settings → Extensions → Kotoba Mine');
+    expect(root.querySelector('#host-permission-warning')?.textContent).toContain('Safari → Settings → Extensions → Mannengo');
     permissions.contains = vi.fn(async () => true);
     root = await mount();
     expect(root.querySelector('#host-permission-warning')).toBeNull();
@@ -123,7 +123,7 @@ describe('options page: backup', () => {
   it('imports a backup file, saves its settings and re-renders with them', async () => {
     current = structuredClone(DEFAULT_SETTINGS);
     const root = await mount();
-    const backup = { format: 'kotoba-mine-backup', version: 1, exportedAt: 1, settings: { ...DEFAULT_SETTINGS, jimakuKey: 'restored-key' }, shows: {} };
+    const backup = { format: 'mannengo-backup', version: 1, exportedAt: 1, settings: { ...DEFAULT_SETTINGS, jimakuKey: 'restored-key' }, shows: {} };
     saveSettings.mockImplementationOnce(async (p) => { current = { ...current, ...p } as Settings; return current; });
     const file = root.querySelector('#backup-import') as HTMLInputElement;
     Object.defineProperty(file, 'files', { value: [{ text: async () => JSON.stringify(backup) }], configurable: true });
@@ -141,6 +141,6 @@ describe('options page: backup', () => {
     change(file);
     await new Promise((r) => setTimeout(r, 20));
     expect(saveSettings).not.toHaveBeenCalled();
-    expect((root.querySelector('#backup-result') as HTMLElement).textContent).toMatch(/not a Kotoba Mine settings file/);
+    expect((root.querySelector('#backup-result') as HTMLElement).textContent).toMatch(/not a Mannengo settings file/);
   });
 });

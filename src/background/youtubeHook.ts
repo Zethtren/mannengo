@@ -12,7 +12,7 @@ interface Scripting {
 
 export async function registerYoutubeHook(scripting: Scripting | undefined): Promise<boolean> {
   if (!scripting?.registerContentScripts) {
-    console.warn('[kotoba-mine] scripting.registerContentScripts unavailable; YouTube uses the fallback hook');
+    console.warn('[mannengo] scripting.registerContentScripts unavailable; YouTube uses the fallback hook');
     return false;
   }
   try {
@@ -28,7 +28,7 @@ export async function registerYoutubeHook(scripting: Scripting | undefined): Pro
     }]);
     return true;
   } catch (e) {
-    console.warn('[kotoba-mine] could not register the YouTube main-world hook', e);
+    console.warn('[mannengo] could not register the YouTube main-world hook', e);
     return false;
   }
 }

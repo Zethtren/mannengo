@@ -1,7 +1,7 @@
 // Shared by the YouTube main-world hook and the content-side adapter. No imports: this ends up
 // in the page's own JS world.
 
-export const MESSAGE_SOURCE = 'kotoba-mine';
+export const MESSAGE_SOURCE = 'mannengo';
 
 export interface TimedTextMessage { source: typeof MESSAGE_SOURCE; kind: 'timedtext'; url: string; body: string }
 

@@ -1,4 +1,4 @@
-# Kotoba Mine
+# Mannengo
 
 Safari Web Extension (macOS, MV3, TypeScript) for Japanese sentence mining: hover-lookup on subtitles from YouTube, Netflix, Disney+, Max, Crunchyroll and Rakuten Viki, and one-click Anki cards.
 
@@ -7,12 +7,12 @@ Safari Web Extension (macOS, MV3, TypeScript) for Japanese sentence mining: hove
 1. `npm install`
 2. `npm run build:dict` — downloads JMdict / Kanjium / Wiktionary / JPDB frequency data and writes `data/dict/` (needed once; `scripts/build-app.sh` refuses to run without it).
 3. `scripts/build-app.sh` — builds the extension and the macOS container app (ad-hoc signed) and prints the `.app` path.
-4. Open the built `Kotoba Mine.app` once (this registers the extension with Safari).
+4. Open the built `Mannengo.app` once (this registers the extension with Safari).
 5. Safari → Settings → Advanced → enable "Show features for web developers", then Develop → **Allow Unsigned Extensions** (needed again after every Safari restart).
-6. Safari → Settings → Extensions → enable **Kotoba Mine**.
-7. Same pane → Kotoba Mine → **Always Allow on Every Website** (or Edit Websites… → Other Websites: Allow). Without this Safari asks per site and the content script does not run; the Settings page shows a warning while access is missing.
-8. Anki: install AnkiConnect (add-on code `2055492159`), then Tools → Add-ons → AnkiConnect → Config and add the extension origin shown on the Kotoba Mine Settings page (`safari-web-extension://…`) to `webCorsOriginList`. Restart Anki.
-9. Open Kotoba Mine Settings (toolbar icon → Open settings) and choose a deck.
+6. Safari → Settings → Extensions → enable **Mannengo**.
+7. Same pane → Mannengo → **Always Allow on Every Website** (or Edit Websites… → Other Websites: Allow). Without this Safari asks per site and the content script does not run; the Settings page shows a warning while access is missing.
+8. Anki: install AnkiConnect (add-on code `2055492159`), then Tools → Add-ons → AnkiConnect → Config and add the extension origin shown on the Mannengo Settings page (`safari-web-extension://…`) to `webCorsOriginList`. Restart Anki.
+9. Open Mannengo Settings (toolbar icon → Open settings) and choose a deck.
 
 Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jimaku; needs a Jimaku API key) and Rakuten Viki. DRM sites (Netflix, Disney+, Max, Crunchyroll, Viki) produce text-only cards (no screenshot or audio).
 

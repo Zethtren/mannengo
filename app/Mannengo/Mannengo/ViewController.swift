@@ -1,6 +1,6 @@
 //
 //  ViewController.swift
-//  Kotoba Mine
+//  Mannengo
 //
 //  Created by Houston Bova on 12/19/26.
 //
@@ -18,7 +18,7 @@ extension NSColor {
     static let mochaSurface0 = NSColor(srgbRed: 0x31/255, green: 0x32/255, blue: 0x44/255, alpha: 1) // #313244
 }
 
-let extensionBundleIdentifier = "com.zeth.kotobamine.Extension"
+let extensionBundleIdentifier = "com.zeth.mannengo.Extension"
 
 class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHandler {
 

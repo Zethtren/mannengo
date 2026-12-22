@@ -44,7 +44,7 @@ export function fetchShardLoader(baseUrl: string): ShardLoader {
     if (res.status === 404) {
       if (!warned && path.startsWith('terms/')) {
         warned = true;
-        console.warn(`[kotoba-mine] dictionary shard ${path} is missing: the dictionary is not built or incomplete (run npm run build:dict, then rebuild)`);
+        console.warn(`[mannengo] dictionary shard ${path} is missing: the dictionary is not built or incomplete (run npm run build:dict, then rebuild)`);
       }
       return {} as T;
     }

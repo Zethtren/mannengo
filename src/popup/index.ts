@@ -48,7 +48,7 @@ function crunchyrollView(tabId: number, initial: CrunchyrollState | undefined): 
   // Only explicit choices made here are remembered for the show.
   const remember = async (patch: Parameters<typeof rememberShow>[1]) => {
     if (!state.media) return;
-    try { mem = await rememberShow(state.media, patch); render(); } catch (e) { console.warn('[kotoba-mine] remember show', e); }
+    try { mem = await rememberShow(state.media, patch); render(); } catch (e) { console.warn('[mannengo] remember show', e); }
   };
   const refreshMemory = async (media: MediaInfo | undefined) => {
     memFor = media?.url;
@@ -130,7 +130,7 @@ function crunchyrollView(tabId: number, initial: CrunchyrollState | undefined): 
 }
 
 export async function initPopup(root: HTMLElement): Promise<void> {
-  root.replaceChildren(el('h1', {}, 'Kotoba Mine'));
+  root.replaceChildren(el('h1', {}, 'Mannengo'));
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   const onCrunchyroll = !!tab?.id && /(^|\.)crunchyroll\.com$/.test(new URL(tab.url ?? 'about:blank').hostname);
   if (onCrunchyroll) {

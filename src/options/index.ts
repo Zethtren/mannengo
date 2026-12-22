@@ -177,10 +177,10 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   exportBtn.addEventListener('click', async () => {
     try {
       const blob = new Blob([await exportBackup()], { type: 'application/json' });
-      const a = el('a', { href: URL.createObjectURL(blob), download: 'kotoba-mine-settings.json' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'mannengo-settings.json' });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-      backupResult.className = 'result ok'; backupResult.textContent = 'Saved kotoba-mine-settings.json to Downloads';
+      backupResult.className = 'result ok'; backupResult.textContent = 'Saved mannengo-settings.json to Downloads';
     } catch (e) { backupResult.className = 'result bad'; backupResult.textContent = msg(e); }
   });
   importBtn.addEventListener('click', () => importFile.click());
@@ -195,13 +195,13 @@ export async function initOptions(root: HTMLElement): Promise<void> {
     } catch (e) { backupResult.className = 'result bad'; backupResult.textContent = msg(e); }
   });
   section('Backup',
-    el('p', { class: 'hint' }, 'Rebuilding or reinstalling Kotoba Mine can reset these settings. Export them to a file and import it after an update. The file contains your API keys: keep it private.'),
+    el('p', { class: 'hint' }, 'Rebuilding or reinstalling Mannengo can reset these settings. Export them to a file and import it after an update. The file contains your API keys: keep it private.'),
     el('div', { class: 'row' }, exportBtn, importBtn, importFile, backupResult));
 
   if (!(await hasAllSitesAccess())) {
     root.prepend(el('div', { id: 'host-permission-warning', class: 'banner', role: 'alert' },
-      el('strong', {}, 'Kotoba Mine cannot run on video sites yet. '),
-      'Safari → Settings → Extensions → Kotoba Mine → Edit Websites… → set "Other Websites" to Allow ',
+      el('strong', {}, 'Mannengo cannot run on video sites yet. '),
+      'Safari → Settings → Extensions → Mannengo → Edit Websites… → set "Other Websites" to Allow ',
       '(or choose "Always Allow on Every Website" when Safari asks), then reload the video page.'));
   }
   await refreshAnki();

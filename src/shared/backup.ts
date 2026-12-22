@@ -6,7 +6,8 @@ import type { Settings } from './settings';
 // extension (Safari can treat an unsigned rebuild as a new extension with empty storage).
 // Includes API keys; excludes the subtitle cache and per-tab state.
 
-const FORMAT = 'kotoba-mine-backup';
+const FORMAT = 'mannengo-backup';
+const LEGACY_FORMAT = 'kotoba-mine-backup'; // exports made before the rename still import
 const SHOW_PREFIX = 'km:show:';
 
 export interface Backup { format: typeof FORMAT; version: 1; exportedAt: number; settings: Settings | null; shows: Record<string, unknown> }
@@ -20,10 +21,10 @@ export function makeBackup(all: Record<string, unknown>, now = Date.now()): Back
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function parseBackup(text: string): { settings: Partial<Settings>; shows: Record<string, unknown> } {
-  const bad = () => new UserFacingError('This is not a Kotoba Mine settings file', 'Choose a file made with "Export settings"');
+  const bad = () => new UserFacingError('This is not a Mannengo settings file', 'Choose a file made with "Export settings"');
   let data: unknown;
   try { data = JSON.parse(text); } catch { throw bad(); }
-  if (!isPlain(data) || data.format !== FORMAT) throw bad();
+  if (!isPlain(data) || (data.format !== FORMAT && data.format !== LEGACY_FORMAT)) throw bad();
   const settings = isPlain(data.settings) ? (data.settings as Partial<Settings>) : {};
   const shows: Record<string, unknown> = {};
   if (isPlain(data.shows)) for (const [k, v] of Object.entries(data.shows)) if (k.startsWith(SHOW_PREFIX) && isPlain(v)) shows[k] = v;

@@ -4,7 +4,7 @@ import type { AiConfig } from './types';
 export interface Settings {
   ankiUrl: string;                 // 'http://127.0.0.1:8765'
   deck: string | null;             // null until chosen
-  noteType: 'Kotoba Mine';
+  noteType: 'Mannengo';
   jimakuKey: string;               // ''
   ai: AiConfig | null;             // null = AI off
   imageSearch: { enabled: boolean; provider: 'brave'; apiKey: string };
@@ -18,7 +18,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   ankiUrl: 'http://127.0.0.1:8765',
   deck: null,
-  noteType: 'Kotoba Mine',
+  noteType: 'Mannengo',
   jimakuKey: '',
   ai: null,
   imageSearch: { enabled: false, provider: 'brave', apiKey: '' },

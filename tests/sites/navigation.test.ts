@@ -80,7 +80,7 @@ describe('startSite (content wiring)', () => {
     expect(ctrl.store.at(5)?.text).toBe('前の話');
     video.dispatchEvent(new Event('timeupdate'));
     expect(ctrl.overlay()?.cue?.text).toBe('前の話');
-    const style = () => document.head.querySelector('style[data-kotoba-mine]');
+    const style = () => document.head.querySelector('style[data-mannengo]');
     expect(style()?.textContent).toContain('.native-captions');
 
     history.pushState({}, '', '/watch/2');
@@ -96,7 +96,7 @@ describe('startSite (content wiring)', () => {
 
     ctrl.dispose();
     expect(style()).toBeNull();
-    expect(document.querySelector('kotoba-mine-root')).toBeNull();
+    expect(document.querySelector('mannengo-root')).toBeNull();
     ctrl = null;
   });
 
@@ -142,7 +142,7 @@ describe('startSite (content wiring)', () => {
     const entry = { id: 1, headword: '猫', reading: 'ねこ', senses: [], definitionsJa: [], pitch: [1], common: true };
     ctrl.hit({ results: [{ matchedText: '猫', dictionaryForm: '猫', reasons: [], entries: [entry] }], rect: new DOMRect(0, 0, 10, 10), cue });
     expect(paused).toBe(true);
-    const host = document.querySelector('kotoba-mine-root')!;
+    const host = document.querySelector('mannengo-root')!;
     host.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, composed: true }));
     await wait(400);
     expect(paused).toBe(true); // still over our UI
@@ -259,7 +259,7 @@ describe('startSite (content wiring)', () => {
     const adapter = fakeAdapter([]);
     ctrl = startSite(adapter, { loadSettings: async () => DEFAULT_SETTINGS, pollMs: 20 });
     await ctrl.ready;
-    const style = () => document.head.querySelector('style[data-kotoba-mine]');
+    const style = () => document.head.querySelector('style[data-mannengo]');
     expect(style()).toBeNull();
     ctrl.store.set([{ start: 0, end: 1, text: '字幕' }]);
     expect(style()).not.toBeNull();

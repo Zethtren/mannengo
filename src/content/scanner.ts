@@ -192,7 +192,7 @@ export class Scanner {
     let p = this.segments.get(text);
     if (!p) {
       const seg = this.opts.segmenter ?? ((t: string) => send('segment', { text: t }));
-      p = seg(text).catch((e) => { console.warn('[kotoba-mine] segment failed', e); return null; });
+      p = seg(text).catch((e) => { console.warn('[mannengo] segment failed', e); return null; });
       this.segments.set(text, p);
       if (this.segments.size > SEGMENT_CACHE_MAX) this.segments.delete(this.segments.keys().next().value!);
     }
@@ -308,7 +308,7 @@ export class Scanner {
     try {
       results = await send('lookup', { text });
     } catch (e) {
-      console.warn('[kotoba-mine] lookup failed', e);
+      console.warn('[mannengo] lookup failed', e);
       return;
     }
     if (seq !== this.seq || !results.length) return; // stale, or nothing found: no popup at all

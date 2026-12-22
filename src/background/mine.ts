@@ -42,7 +42,7 @@ export async function mine(req: MineRequest, deps: MineDeps): Promise<MineResult
  * still in the future at Add time. Stateless: everything needed arrives in `final`.
  */
 export async function lateContext(noteId: number, context: Cue[], final: MineRequest | undefined, deps: MineDeps): Promise<void> {
-  if (!final) { console.warn('[kotoba-mine] mine.context without a request; ignored', noteId); return; }
+  if (!final) { console.warn('[mannengo] mine.context without a request; ignored', noteId); return; }
   const req: MineRequest = { ...final, context, contextComplete: true, audioPending: false };
   try {
     const s = await deps.settings();
@@ -51,7 +51,7 @@ export async function lateContext(noteId: number, context: Cue[], final: MineReq
     if (audio?.length) fields.Audio = ''; // replace, never append a second clip
     await deps.updateFields(s.ankiUrl, noteId, fields, audio?.length ? { audio } : undefined);
   } catch (e) {
-    console.warn('[kotoba-mine] late context update failed', e);
+    console.warn('[mannengo] late context update failed', e);
   }
   await enrichNote(noteId, req, deps);
 }
@@ -93,6 +93,6 @@ export async function enrichNote(noteId: number, req: MineRequest, deps: MineDep
       }
     }
   } catch (e) {
-    console.warn('[kotoba-mine] enrichment / image search failed', e);
+    console.warn('[mannengo] enrichment / image search failed', e);
   }
 }

@@ -60,7 +60,7 @@ export async function cachedCues(
     }
     if (evict.length) await local().remove(evict);
     await local().set({ [k]: cues, [INDEX_KEY]: index });
-  }).catch((e) => console.warn('[kotoba-mine] subtitle cache write failed', e));
+  }).catch((e) => console.warn('[mannengo] subtitle cache write failed', e));
   return cues;
 }
 

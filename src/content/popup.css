@@ -1,4 +1,4 @@
-/* Kotoba Mine overlay + lookup popup. Lives inside a shadow root; tokens come from theme.css (:host). */
+/* Mannengo overlay + lookup popup. Lives inside a shadow root; tokens come from theme.css (:host). */
 :host { all: initial; }
 
 /* --- Subtitle overlay --- */

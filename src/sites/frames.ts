@@ -3,7 +3,7 @@
 import type { MediaInfo } from '../shared/types';
 import type { SiteAdapter } from './adapter';
 
-const MSG = 'kotoba-mine';
+const MSG = 'mannengo';
 type MediaMsg = { source: typeof MSG; kind: 'mediaInfo?'; id: string } | { source: typeof MSG; kind: 'mediaInfo'; id: string; media: MediaInfo | null };
 
 /** Top frame: answer child frames' metadata requests. Returns dispose. */

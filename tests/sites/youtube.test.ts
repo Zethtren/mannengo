@@ -9,7 +9,7 @@ import { isJapaneseTimedText } from '../../src/sites/youtubeTimedtext';
 
 const body = readFileSync(join(__dirname, '../fixtures/sites/yt-timedtext.json3.json'), 'utf8');
 const post = (url: string, b = body) =>
-  window.dispatchEvent(new MessageEvent('message', { data: { source: 'kotoba-mine', kind: 'timedtext', url, body: b }, source: window }));
+  window.dispatchEvent(new MessageEvent('message', { data: { source: 'mannengo', kind: 'timedtext', url, body: b }, source: window }));
 
 describe('parseJson3', () => {
   it('turns events[].segs[].utf8 into cues in seconds, skipping empty/newline-only events', () => {

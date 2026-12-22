@@ -1,6 +1,6 @@
 //
 //  AppDelegate.swift
-//  Kotoba Mine
+//  Mannengo
 //
 //  Created by Houston Bova on 12/19/26.
 //

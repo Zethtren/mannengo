@@ -33,7 +33,7 @@ void registerYoutubeHook((browser as unknown as { scripting?: Parameters<typeof 
 // Per-tab Crunchyroll subtitle state lives in storage.local; drop it when the tab goes away.
 // (tabs.onRemoved needs no "tabs" permission.)
 browser.tabs.onRemoved.addListener((tabId) => {
-  browser.storage.local.remove(crunchyrollKey(tabId)).catch((e) => console.warn('[kotoba-mine] clear tab state', e));
+  browser.storage.local.remove(crunchyrollKey(tabId)).catch((e) => console.warn('[mannengo] clear tab state', e));
 });
 
 // Registered synchronously at top level so Safari can wake the worker for messages.

@@ -15,7 +15,7 @@ const store = {
 describe('settings backup', () => {
   it('exports settings and per-show subtitle memory only', () => {
     const b = makeBackup(store, 1000);
-    expect(b.format).toBe('kotoba-mine-backup');
+    expect(b.format).toBe('mannengo-backup');
     expect(b.settings).toEqual(settings);
     expect(Object.keys(b.shows)).toEqual(['km:show:crunchyroll:id:GG5:s1']);
   });
@@ -27,9 +27,15 @@ describe('settings backup', () => {
     expect(parsed.shows['km:show:crunchyroll:id:GG5:s1']).toMatchObject({ entryId: 7, offset: 1.5 });
   });
 
-  it('rejects files that are not a Kotoba Mine backup', () => {
-    expect(() => parseBackup('not json')).toThrow(/not a Kotoba Mine settings file/);
-    expect(() => parseBackup(JSON.stringify({ hello: 1 }))).toThrow(/not a Kotoba Mine settings file/);
+  it('imports backups exported under the old name', () => {
+    const parsed = parseBackup(JSON.stringify({ ...makeBackup(store), format: 'kotoba-mine-backup' }));
+    expect(parsed.settings.jimakuKey).toBe('jk-123');
+    expect(Object.keys(parsed.shows)).toEqual(['km:show:crunchyroll:id:GG5:s1']);
+  });
+
+  it('rejects files that are not a Mannengo backup', () => {
+    expect(() => parseBackup('not json')).toThrow(/not a Mannengo settings file/);
+    expect(() => parseBackup(JSON.stringify({ hello: 1 }))).toThrow(/not a Mannengo settings file/);
   });
 
   it('ignores non-show keys smuggled into shows', () => {

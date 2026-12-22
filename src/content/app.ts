@@ -104,7 +104,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   const hideNative = () => {
     if (!adapter.nativeCaptionCss || nativeStyle) return;
     nativeStyle = doc.createElement('style');
-    nativeStyle.dataset.kotobaMine = 'native-captions';
+    nativeStyle.dataset.mannengo = 'native-captions';
     nativeStyle.textContent = adapter.nativeCaptionCss;
     (doc.head ?? doc.documentElement).appendChild(nativeStyle);
   };
@@ -126,7 +126,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       },
       (e) => {
         if (gen === recorderGen) recorderPending = false;
-        console.warn('[kotoba-mine] audio recorder', e);
+        console.warn('[mannengo] audio recorder', e);
       },
     );
   };
@@ -165,7 +165,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     // The sentence clip already went out with 'mine'; only resend it if the AI needs it as fallback.
     if (plan && !plan.audio && final.contextAudio) delete final.audio;
     send('mine.context', { noteId, context: final.context, req: final })
-      .catch((e) => console.warn('[kotoba-mine] late completion', e));
+      .catch((e) => console.warn('[mannengo] late completion', e));
   };
 
   const followUps = new Set<() => void>(); // each entry flushes (sends) and stops one watcher
@@ -397,7 +397,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     try {
       settings = await (opts.loadSettings ?? loadStoredSettings)();
     } catch (e) {
-      console.warn('[kotoba-mine] settings', e);
+      console.warn('[mannengo] settings', e);
     }
     if (disposed) return;
     stops.push(onSettingsChanged((s) => {

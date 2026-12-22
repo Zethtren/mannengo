@@ -4,12 +4,12 @@
 // is the reliable way to get the track. Never alters the response or throws into page code.
 import { isJapaneseTimedText, MESSAGE_SOURCE, type TimedTextMessage } from '../sites/youtubeTimedtext';
 
-declare global { interface Window { __kotobaMineHooked?: boolean } }
+declare global { interface Window { __mannengoHooked?: boolean } }
 
 function forward(url: string, body: string): void {
   let lang = '', kind = '', tlang = '';
   try { const q = new URL(url).searchParams; lang = q.get('lang') ?? ''; kind = q.get('kind') ?? ''; tlang = q.get('tlang') ?? ''; } catch { /* ignore */ }
-  console.info(`[kotoba-mine] youtube: caption file seen (lang=${lang}${kind ? ` kind=${kind}` : ''}${tlang ? ` tlang=${tlang}` : ''}, ${body.length} bytes)${isJapaneseTimedText(url) ? '' : ' - not Japanese, ignored'}`);
+  console.info(`[mannengo] youtube: caption file seen (lang=${lang}${kind ? ` kind=${kind}` : ''}${tlang ? ` tlang=${tlang}` : ''}, ${body.length} bytes)${isJapaneseTimedText(url) ? '' : ' - not Japanese, ignored'}`);
   if (!body || !isJapaneseTimedText(url)) return;
   const msg: TimedTextMessage = { source: MESSAGE_SOURCE, kind: 'timedtext', url, body };
   window.postMessage(msg, window.location.origin);
@@ -25,9 +25,9 @@ function urlOf(input: RequestInfo | URL): string {
   }
 }
 
-if (!window.__kotobaMineHooked) {
-  window.__kotobaMineHooked = true;
-  console.info('[kotoba-mine] youtube: caption hook installed');
+if (!window.__mannengoHooked) {
+  window.__mannengoHooked = true;
+  console.info('[mannengo] youtube: caption hook installed');
 
   const origFetch = window.fetch;
   window.fetch = function (this: unknown, ...args: Parameters<typeof fetch>) {

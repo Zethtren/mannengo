@@ -1,6 +1,6 @@
 import { CARD_CSS } from './cardCss';
 
-export const MODEL_NAME = 'Kotoba Mine';
+export const MODEL_NAME = 'Mannengo';
 export const FIELD_NAMES = [
   'Word', 'Reading', 'PitchAccent', 'DefinitionEN', 'DefinitionJA', 'Sentence',
   'SentenceContext', 'Image', 'Audio', 'AIDefinition', 'AINotes', 'Source',

@@ -1,4 +1,4 @@
-// Kotoba Mine spike: YouTube audio capture in Safari. Paste into Web Inspector console.
+// Mannengo spike: YouTube audio capture in Safari. Paste into Web Inspector console.
 // Usage: __km.dump(5) -> logs RMS + downloads WAV of last 5 s. __km.stop() -> remove tap, audio keeps playing.
 (() => {
   const RING_SECONDS = 30;

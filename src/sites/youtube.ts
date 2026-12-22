@@ -65,7 +65,7 @@ export function injectYoutubeMainWorld(doc: Document = document): void {
   s.async = false;
   (doc.head ?? doc.documentElement).appendChild(s);
   s.addEventListener('load', () => s.remove());
-  s.addEventListener('error', () => console.warn('[kotoba-mine] youtube: caption hook script failed to load (blocked by the page?)'));
+  s.addEventListener('error', () => console.warn('[mannengo] youtube: caption hook script failed to load (blocked by the page?)'));
 }
 
 export const youtube: SiteAdapter = {
@@ -97,7 +97,7 @@ export const youtube: SiteAdapter = {
       const now = currentVideoId();
       if (id && now && id !== now) return; // previous video's track arriving late
       const cues = parseJson3(body);
-      console.info(`[kotoba-mine] youtube: parsed ${cues.length} subtitle lines`);
+      console.info(`[mannengo] youtube: parsed ${cues.length} subtitle lines`);
       if (!cues.length) return;
       dom?.dispose(); dom = null;
       fromTrack = true;

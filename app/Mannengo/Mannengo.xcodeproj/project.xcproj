@@ -13,15 +13,15 @@
   "files": [
     {
       "kind": "group",
-      "path": "Kotoba Mine",
+      "path": "Mannengo",
       "children": [
-        { "path": "AppDelegate.swift", "target-membership": [ "Kotoba Mine/compile-sources" ] },
-        { "path": "ViewController.swift", "target-membership": [ "Kotoba Mine/compile-sources" ] },
+        { "path": "AppDelegate.swift", "target-membership": [ "Mannengo/compile-sources" ] },
+        { "path": "ViewController.swift", "target-membership": [ "Mannengo/compile-sources" ] },
         {
           "kind": "variant-group",
           "name": "Main.storyboard",
           "target-membership": [
-            "Kotoba Mine/resources",
+            "Mannengo/resources",
           ],
           "children": [
             {
@@ -29,7 +29,7 @@
             },
           ],
         },
-        { "path": "Assets.xcassets", "target-membership": [ "Kotoba Mine/resources" ] },
+        { "path": "Assets.xcassets", "target-membership": [ "Mannengo/resources" ] },
         { "path": "Info.plist" },
         {
           "kind": "group",
@@ -39,7 +39,7 @@
               "kind": "variant-group",
               "name": "Main.html",
               "target-membership": [
-                "Kotoba Mine/resources",
+                "Mannengo/resources",
               ],
               "children": [
                 {
@@ -47,43 +47,43 @@
                 },
               ],
             },
-            { "path": "Icon.png", "target-membership": [ "Kotoba Mine/resources" ] },
-            { "path": "Style.css", "target-membership": [ "Kotoba Mine/resources" ] },
-            { "path": "Script.js", "target-membership": [ "Kotoba Mine/resources" ] },
+            { "path": "Icon.png", "target-membership": [ "Mannengo/resources" ] },
+            { "path": "Style.css", "target-membership": [ "Mannengo/resources" ] },
+            { "path": "Script.js", "target-membership": [ "Mannengo/resources" ] },
           ],
         },
       ],
     }, {
       "kind": "group",
-      "path": "Kotoba Mine Extension",
+      "path": "Mannengo Extension",
       "children": [
         {
           "kind": "group",
-          "path": "<PROJECT>/Kotoba Mine Extension",
+          "path": "<PROJECT>/Mannengo Extension",
           "name": "Resources",
           "children": [
           ],
         },
-        { "path": "SafariWebExtensionHandler.swift", "target-membership": [ "Kotoba Mine Extension/compile-sources" ] },
+        { "path": "SafariWebExtensionHandler.swift", "target-membership": [ "Mannengo Extension/compile-sources" ] },
         { "path": "Info.plist" },
       ],
     }, {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/Kotoba Mine.app", "id": "569F30EC30D6EC6A007556BF", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/Kotoba Mine Extension.appex", "id": "569F310730D6EC6B007556BF", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Kotoba Mine/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/Mannengo.app", "id": "569F30EC30D6EC6A007556BF", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Mannengo Extension.appex", "id": "569F310730D6EC6B007556BF", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Mannengo/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
   "targets": [
     {
-      "name": "Kotoba Mine",
+      "name": "Mannengo",
       "id": "569F30EB30D6EC6A007556BF",
-      "product": "Products/Kotoba Mine.app",
+      "product": "Products/Mannengo.app",
       "product-type": "application",
       "dependencies": [
-        "Kotoba Mine Extension",
+        "Mannengo Extension",
       ],
       "build-phases": [
         "compile-sources",
@@ -106,8 +106,8 @@
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "Kotoba Mine/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "Kotoba Mine",
+        "INFOPLIST_FILE": "Mannengo/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Mannengo",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "INFOPLIST_KEY_NSMainStoryboardFile": "Main",
         "INFOPLIST_KEY_NSPrincipalClass": "NSApplication",
@@ -123,7 +123,7 @@
           "-framework",
           "WebKit",
         ],
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.zeth.kotobamine",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.zeth.mannengo",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "REGISTER_APP_GROUPS": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
@@ -134,9 +134,9 @@
         "SWIFT_VERSION": "5.0",
       },
     }, {
-      "name": "Kotoba Mine Extension",
+      "name": "Mannengo Extension",
       "id": "569F310630D6EC6B007556BF",
-      "product": "Products/Kotoba Mine Extension.appex",
+      "product": "Products/Mannengo Extension.appex",
       "product-type": "app-extension",
       "build-phases": [
         "compile-sources",
@@ -158,8 +158,8 @@
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "Kotoba Mine Extension/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "Kotoba Mine Extension",
+        "INFOPLIST_FILE": "Mannengo Extension/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Mannengo Extension",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
@@ -172,7 +172,7 @@
           "-framework",
           "SafariServices",
         ],
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.zeth.kotobamine.Extension",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.zeth.mannengo.Extension",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SKIP_INSTALL": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",

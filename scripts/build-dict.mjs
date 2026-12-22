@@ -28,13 +28,13 @@ const JPDB_URL = 'https://github.com/Kuuuube/yomitan-dictionaries/releases/downl
 async function download(url, file) {
   if (existsSync(file)) { console.log(`have ${file}`); return; }
   console.log(`downloading ${url}`);
-  const res = await fetch(url, { headers: { 'User-Agent': 'kotoba-mine-build' } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'mannengo-build' } });
   if (!res.ok) throw new Error(`Download failed (${res.status}) for ${url}`);
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));
 }
 
 async function latestJmdictUrl() {
-  const res = await fetch(JMDICT_RELEASES_API, { headers: { 'User-Agent': 'kotoba-mine-build' } });
+  const res = await fetch(JMDICT_RELEASES_API, { headers: { 'User-Agent': 'mannengo-build' } });
   if (!res.ok) throw new Error(`GitHub releases API failed (${res.status})`);
   const rel = await res.json();
   const asset = rel.assets.find((a) => /^jmdict-eng-\d.*\.json\.zip$/.test(a.name));

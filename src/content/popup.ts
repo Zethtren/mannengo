@@ -344,7 +344,7 @@ export class Popup {
           const open = el('button', 'km-open-settings', 'Open Settings');
           open.type = 'button';
           open.addEventListener('click', () => {
-            send('settings.open', {}).catch((err) => console.warn('[kotoba-mine] open settings', err));
+            send('settings.open', {}).catch((err) => console.warn('[mannengo] open settings', err));
           });
           error.appendChild(open);
         }

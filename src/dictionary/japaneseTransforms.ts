@@ -16,13 +16,13 @@
  */
 
 /*
- * Kotoba Mine port of Yomitan's Japanese deinflection tables.
+ * Mannengo port of Yomitan's Japanese deinflection tables.
  * Sources (github.com/yomidevs/yomitan @ 93f66dd291bf3ed82a8841ed3cc8bc12c7141f0b):
  *   - ext/js/language/ja/japanese-transforms.js  (conditions + transforms, copied verbatim)
  *   - ext/js/language/language-transforms.js     (suffixInflection / wholeWordInflection helpers)
- * Kotoba Mine changes: TypeScript types; helpers inlined below; an added 'adj-na'
- * condition and '-な' transform (marked "Kotoba Mine addition") so that 静かな → 静か.
- * Licensed GPL-3.0-or-later, same as Kotoba Mine.
+ * Mannengo changes: TypeScript types; helpers inlined below; an added 'adj-na'
+ * condition and '-な' transform (marked "Mannengo addition") so that 静かな → 静か.
+ * Licensed GPL-3.0-or-later, same as Mannengo.
  */
 
 export interface TransformRule<C extends string = string> {
@@ -278,7 +278,7 @@ const conditions = {
         name: 'Intermediate -や ending (conditional contraction)',
         isDictionaryForm: false,
     },
-    // Kotoba Mine addition: Yomitan has no na-adjective condition.
+    // Mannengo addition: Yomitan has no na-adjective condition.
     'adj-na': {
         name: 'Na-adjective',
         isDictionaryForm: true,
@@ -293,7 +293,7 @@ export const japaneseTransforms: {
     language: 'ja',
     conditions,
     transforms: {
-        // Kotoba Mine addition: attributive な of na-adjectives (静かな → 静か).
+        // Mannengo addition: attributive な of na-adjectives (静かな → 静か).
         '-な': {
             name: '-な',
             description: 'Attributive form of na-adjectives.',

@@ -31,7 +31,7 @@ describe('enrich', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     seq(new Error('net'));
     expect(await enrich(cfg, req)).toBeNull();
-    expect(warn).toHaveBeenCalledWith('[kotoba-mine] AI enrich failed', expect.any(Error));
+    expect(warn).toHaveBeenCalledWith('[mannengo] AI enrich failed', expect.any(Error));
     warn.mockRestore();
   });
   it('out-of-range senseIndex -> null', async () => {

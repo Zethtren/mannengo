@@ -6,12 +6,12 @@ import { ChunkClock } from './chunkClock';
 
 const RING_SECONDS = 30;
 const WORKLET_NAME = 'km-tap';
-const log = (...a: unknown[]) => console.log('[kotoba-mine]', ...a);
+const log = (...a: unknown[]) => console.log('[mannengo]', ...a);
 
 interface Tapped extends HTMLVideoElement { __kmCtx?: AudioContext; __kmSrc?: MediaElementAudioSourceNode }
 
 const WORKLET_SOURCE = `
-class KotobaTap extends AudioWorkletProcessor {
+class MannengoTap extends AudioWorkletProcessor {
   process(inputs) {
     const ch = inputs[0];
     if (ch && ch.length) {
@@ -22,7 +22,7 @@ class KotobaTap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('${WORKLET_NAME}', KotobaTap);`;
+registerProcessor('${WORKLET_NAME}', MannengoTap);`;
 
 /**
  * Taps a <video> via Web Audio into a 30 s ring buffer. Create lazily on a user gesture

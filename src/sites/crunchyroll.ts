@@ -145,7 +145,7 @@ export const crunchyroll: SiteAdapter = {
     const fail = (e: unknown) => {
       if (!live) return;
       const error = e instanceof Error ? e.message : String(e);
-      console.warn('[kotoba-mine] crunchyroll subtitles', e);
+      console.warn('[mannengo] crunchyroll subtitles', e);
       void write({ status: 'error', error });
     };
     const load = async (file: JimakuFile | undefined) => {
