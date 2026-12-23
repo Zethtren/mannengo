@@ -34,23 +34,29 @@ export function parseJpdbFreq(rows) {
  * bare kana row (いく) never ranks a kanji word that merely shares the reading.
  */
 export function applyFreq(entries, freq) {
+  const set = (target, best, kana) => {
+    if (best !== Infinity) target.freq = best;
+    if (kana !== Infinity) target.kanaFreq = kana;
+  };
   for (const e of entries) {
     const kanji = e.kanjiForms ?? [];
-    const kanjiHead = kanji.includes(e.headword);
-    let best = Infinity;
-    let kana = Infinity;
-    if (kanjiHead) {
-      const reading = toHiragana(e.reading);
-      for (const s of new Set([e.headword, ...kanji])) {
+    if (!kanji.includes(e.headword)) {
+      // Headword only: an alternate kana spelling (ろ for ろう) is often a different, unrelated word.
+      const f = freq.get(e.headword) ?? Infinity;
+      set(e, f, f);
+      continue;
+    }
+    // Every reading gets only its own ranks: さかな's say nothing about 魚 read うお.
+    for (const r of [e, ...(e.altReadings ?? [])]) {
+      const reading = toHiragana(r.reading);
+      let best = Infinity;
+      let kana = Infinity;
+      for (const s of kanji) {
         best = Math.min(best, freq.get(`${s}\t${reading}`) ?? Infinity);
         kana = Math.min(kana, freq.get(`㋕${s}\t${reading}`) ?? Infinity);
       }
-    } else {
-      // Headword only: an alternate kana spelling (ろ for ろう) is often a different, unrelated word.
-      best = kana = freq.get(e.headword) ?? Infinity;
+      set(r, best, kana);
     }
-    if (best !== Infinity) e.freq = best;
-    if (kana !== Infinity) e.kanaFreq = kana;
   }
   return entries;
 }

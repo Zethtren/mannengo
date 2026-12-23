@@ -4,6 +4,7 @@
 // ext/js/language/ja/japanese.js (isMoraPitchHigh, getKanaMorae, getPitchCategory).
 import { send } from '../shared/messaging';
 import { UserFacingError, type DictEntry, type LookupResult } from '../shared/types';
+import { distributeFurigana, isKana, toHira } from './furigana';
 import { freqBand, tagLabel } from './tagLabels';
 
 const KANA_ONLY = /^[ぁ-ゖゝゞァ-ヺー-ヾ]+$/;
@@ -58,7 +59,7 @@ export function kanaMorae(text: string): string[] {
   return morae;
 }
 
-function isMoraPitchHigh(i: number, downstep: number): boolean {
+export function isMoraPitchHigh(i: number, downstep: number): boolean {
   switch (downstep) {
     case 0: return i > 0;
     case 1: return i < 1;
@@ -106,28 +107,19 @@ function pitchGraph(morae: string[], downstep: number): SVGSVGElement {
   return svg;
 }
 
-const isKana = (c: string) => /[぀-ヿ]/.test(c);
-const toHira = (c: string) => c.replace(/[ァ-ヶ]/g, (k) => String.fromCharCode(k.charCodeAt(0) - 0x60));
-
-/** Headword with <ruby> over the kanji core; shared leading/trailing okurigana stay bare. */
+/** Headword with <ruby> over each kanji part; kana stay bare. */
 export function furigana(headword: string, reading: string): DocumentFragment {
   const frag = document.createDocumentFragment();
-  const hw = [...headword], rd = [...reading];
-  if (!reading || toHira(headword) === toHira(reading) || hw.every(isKana)) {
+  if (!reading || toHira(headword) === toHira(reading) || [...headword].every(isKana)) {
     frag.append(headword);
     return frag;
   }
-  let p = 0;
-  while (p < hw.length && p < rd.length && isKana(hw[p]) && toHira(hw[p]) === toHira(rd[p])) p++;
-  let s = 0;
-  while (s < hw.length - p && s < rd.length - p && isKana(hw[hw.length - 1 - s]) && toHira(hw[hw.length - 1 - s]) === toHira(rd[rd.length - 1 - s])) s++;
-  const core = hw.slice(p, hw.length - s).join('');
-  const coreReading = rd.slice(p, rd.length - s).join('');
-  if (p) frag.append(hw.slice(0, p).join(''));
-  const ruby = el('ruby');
-  ruby.append(core || headword, el('rt', undefined, coreReading || reading));
-  frag.append(ruby);
-  if (s) frag.append(hw.slice(hw.length - s).join(''));
+  for (const s of distributeFurigana(headword, reading)) {
+    if (!s.reading || [...s.text].every(isKana)) { frag.append(s.text); continue; }
+    const ruby = el('ruby');
+    ruby.append(s.text, el('rt', undefined, s.reading));
+    frag.append(ruby);
+  }
   return frag;
 }
 

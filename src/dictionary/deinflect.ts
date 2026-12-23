@@ -57,7 +57,7 @@ function buildConditionFlags(): Map<string, number> {
   return flagsMap;
 }
 
-function flagsStrict(map: Map<string, number>, types: readonly string[]): number | null {
+function flagsStrict(map: ReadonlyMap<string, number>, types: readonly string[]): number | null {
   let flags = 0;
   for (const t of types) {
     const f = map.get(t);
@@ -67,7 +67,7 @@ function flagsStrict(map: Map<string, number>, types: readonly string[]): number
   return flags;
 }
 
-const CONDITION_FLAGS = buildConditionFlags();
+export const CONDITION_FLAGS: ReadonlyMap<string, number> = buildConditionFlags();
 
 interface CompiledRule { isInflected: RegExp; deinflect: (t: string) => string; conditionsIn: number; conditionsOut: number }
 interface CompiledTransform { id: string; heuristic: RegExp; rules: CompiledRule[] }

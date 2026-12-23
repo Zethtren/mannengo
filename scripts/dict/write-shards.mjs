@@ -25,10 +25,12 @@ export function enrichEntries(entries, accents, jaGlosses) {
     // Kana-only entries join on the headword only: an alternate kana spelling (ろ for ろう) is
     // usually a different word, whose glosses/pitch don't belong here.
     const spellings = kanji.length ? [e.headword, ...kanji] : [e.headword];
-    const reading = toHiragana(e.reading);
     for (const s of spellings) {
       if (e.definitionsJa.length === 0 && jaGlosses.has(s)) e.definitionsJa = jaGlosses.get(s);
-      if (e.pitch.length === 0 && accents.has(`${s}\t${reading}`)) e.pitch = accents.get(`${s}\t${reading}`);
+      for (const r of [e, ...(e.altReadings ?? [])]) {
+        const key = `${s}\t${toHiragana(r.reading)}`;
+        if (r.pitch.length === 0 && accents.has(key)) r.pitch = accents.get(key);
+      }
     }
   }
   return entries;

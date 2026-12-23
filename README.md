@@ -20,6 +20,12 @@ Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jim
 
 `npm run build:dict` downloads JMdict, Kanjium and Wiktionary data (licenses in NOTICE.md) and JPDB word-frequency ranks (`JPDB_v2.2_Frequency_Kana.zip` from github.com/Kuuuube/yomitan-dictionaries), used to rank lookups like Yomitan with a frequency dictionary and shown as "JPDB n" in the popup. The JPDB data has no explicit license: it is scraped from jpdb.io, so treat it as personal use only and do not redistribute builds that include it.
 
+## How words are matched
+
+- The text as written always wins. Only if it matches nothing are these spellings tried: extra `っ`/`ー` removed (すっっごーーい → すごい, as in Yomitan), all-hiragana text in katakana (てきすと → テキスト), and drawn-out vowels or `〜` as one long vowel (うおお〜 → うぉー). Drawn-out vowels match interjections only.
+- Kana that matches a word's other reading shows that reading, with its own pitch and frequency: うお shows 魚【うお】. If JPDB has no rank for that reading, none is shown.
+- After changing `scripts/dict/`, run `npm run build:dict`, then `scripts/build-app.sh`. Don't run the tests at the same time as a build: both write `extension/dist/`.
+
 ## Develop
 
     npm install

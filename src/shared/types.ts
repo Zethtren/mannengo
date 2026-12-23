@@ -7,6 +7,8 @@ export interface MediaInfo {
   seriesId?: string;             // site's stable series id when known (Crunchyroll /series/<id>)
 }
 export interface Sense { pos: string[]; glosses: string[]; misc: string[] }
+/** Another reading of the same word (魚: うお beside さかな). `freq`/`kanaFreq`/`pitch` belong to this reading only. */
+export interface AltReading { reading: string; pitch: number[]; freq?: number; kanaFreq?: number }
 export interface DictEntry {
   id: number; headword: string; reading: string;
   senses: Sense[];               // English (JMdict)
@@ -15,11 +17,14 @@ export interface DictEntry {
   common: boolean;
   freq?: number;                 // JPDB frequency rank (lower = more frequent); absent = unknown
   kanaFreq?: number;             // JPDB rank of the word written in kana (= freq for kana headwords)
+  altReadings?: AltReading[];    // other readings of a kanji headword; absent if none
+  mainKanaFreq?: number;         // set by lookup() on an entry shown with an alternate reading: the main reading's kana rank (for splitting only, never shown)
 }
 export interface LookupResult {
   matchedText: string;           // surface text consumed from the scan string
   dictionaryForm: string;        // deinflected form that hit
   reasons: string[];             // e.g. ['past', 'negative']
+  respelled?: 'drawn-out' | 'other'; // found only by respelling the text: うおお〜 → うぉー, or すっっごーーい → すごい, てきすと → テキスト
   entries: DictEntry[];
 }
 export interface MediaBlob { base64: string; mime: 'audio/wav' | 'image/jpeg' }

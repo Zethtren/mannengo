@@ -175,3 +175,31 @@ describe('writeShards', () => {
     expect(rd('meta.json').entryCount).toBe(5);
   });
 });
+
+describe('alternate readings of a kanji headword', () => {
+  const word = (kana: object[], kanji: object[] = [{ common: true, text: '魚', tags: [] }]) => convertJmdict({
+    tags: {}, words: [{ id: '1', kanji, kana, sense: [{ partOfSpeech: ['n'], misc: [], gloss: [{ text: 'fish' }] }] }],
+  })[0];
+  const kana = (text: string, appliesToKanji = ['*']) => ({ common: true, text, tags: [], appliesToKanji });
+
+  it('keeps every other reading that applies to the headword', () => {
+    expect(word([kana('さかな'), kana('うお')]).altReadings).toEqual([{ reading: 'うお', pitch: [] }]);
+  });
+
+  it('omits the field for one reading, a katakana twin, another spelling\'s reading, or a kana headword', () => {
+    for (const e of [word([kana('さかな')]), word([kana('さかな'), kana('サカナ')]), word([kana('さかな'), kana('うお', ['肴'])]), word([kana('さかな'), kana('うお')], [])]) {
+      expect(e).not.toHaveProperty('altReadings');
+    }
+  });
+
+  it('gives each reading its own JPDB rank and pitch, never the main reading\'s', () => {
+    const e = word([kana('さかな'), kana('うお'), kana('いお')]);
+    enrichEntries([e], new Map([['魚\tさかな', [0]], ['魚\tうお', [2]]]), new Map());
+    applyFreq([e], parseJpdbFreq([
+      ['魚', 'freq', { reading: 'さかな', frequency: { value: 1885, displayValue: '1885' } }],
+      ['魚', 'freq', { reading: 'うお', frequency: { value: 7000, displayValue: '7000' } }],
+    ]));
+    expect(e).toMatchObject({ freq: 1885, pitch: [0] });
+    expect(e.altReadings).toEqual([{ reading: 'うお', pitch: [2], freq: 7000 }, { reading: 'いお', pitch: [] }]);
+  });
+});

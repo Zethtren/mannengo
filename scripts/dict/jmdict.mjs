@@ -8,6 +8,8 @@ function appliesTo(list, text) {
   return !list || list.length === 0 || list.includes('*') || list.includes(text);
 }
 
+const toHiragana = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
 export function convertJmdict(json) {
   const tags = json.tags ?? {};
   const expand = (codes) => (codes ?? []).map((c) => tags[c] ?? c);
@@ -24,6 +26,14 @@ export function convertJmdict(json) {
     const readingForm = usable
       ? (kana.find((k) => appliesTo(k.appliesToKanji, headword)) ?? kana[0])
       : kana[0];
+    // The headword's other readings (魚: うお beside さかな), ignoring katakana twins.
+    const seen = new Set([toHiragana(readingForm.text)]);
+    const altReadings = [];
+    for (const k of usable ? kana : []) {
+      if (seen.has(toHiragana(k.text)) || !appliesTo(k.appliesToKanji, headword)) continue;
+      seen.add(toHiragana(k.text));
+      altReadings.push({ reading: k.text, pitch: [] });
+    }
     const senses = [];
     for (const s of w.sense ?? []) {
       const glosses = (s.gloss ?? []).map((g) => g.text).filter(Boolean);
@@ -38,6 +48,7 @@ export function convertJmdict(json) {
       senses,
       definitionsJa: [],
       pitch: [],
+      ...(altReadings.length ? { altReadings } : {}),
       common: kanji.some((k) => k.common) || kana.some((k) => k.common),
       forms,
       kanjiForms: kanji.map((k) => k.text),
