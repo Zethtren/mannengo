@@ -1,4 +1,4 @@
-import type { AiConfig, Cue, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult, Segment, UserFacingAction } from './types';
+import type { AiConfig, Cue, JimakuEntry, JimakuFile, LookupResult, MediaInfo, MineRequest, MineResult, Segment, UserFacingAction } from './types';
 
 export interface MessageMap {
   'lookup':            { req: { text: string };                    res: LookupResult[] };
@@ -11,6 +11,7 @@ export interface MessageMap {
   'mine.context':      { req: { noteId: number; context: Cue[]; req?: MineRequest }; res: void };
   // entryId: a remembered Jimaku entry; skips the title search (falls back to it if the entry is gone).
   'jimaku.search':     { req: { media: MediaInfo; query?: string; entryId?: number }; res: JimakuFile[] };
+  'jimaku.entries':   { req: { query: string };                   res: JimakuEntry[] }; // for choosing a show and season by hand
   'jimaku.fetch':      { req: { file: JimakuFile; episode?: number | null }; res: Cue[] };
   'ai.test':           { req: { config: AiConfig };                res: { ok: boolean; supportsAudio: boolean; error?: string } };
   'settings.open':     { req: {};                                  res: void };

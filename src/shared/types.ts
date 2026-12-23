@@ -42,6 +42,8 @@ export interface MineResult { noteId: number }
 export type AiProviderId = 'gemini' | 'openai' | 'anthropic' | 'openai-compatible';
 export interface AiConfig { provider: AiProviderId; baseUrl: string; apiKey: string; model: string; audioOverride?: boolean }
 export interface JimakuFile { entryId: number; name: string; url: string; size: number; episode: number | null }
+/** A Jimaku entry (one season of a show). `show` is the same for every season of it. */
+export interface JimakuEntry { id: number; name: string; show: string; season: number }
 export type UserFacingAction = 'open-settings';
 export class UserFacingError extends Error {
   constructor(message: string, public fix?: string, public action?: UserFacingAction) { super(message); this.name = 'UserFacingError'; }

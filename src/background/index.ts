@@ -7,7 +7,7 @@ import { segment } from '../dictionary/segment';
 import { fetchShardLoader } from '../dictionary/shardLoader';
 import { braveProvider } from '../imagesearch/brave';
 import { cachedCues } from '../jimaku/cache';
-import { fetchJimakuCues, searchJimaku } from '../jimaku/client';
+import { fetchJimakuCues, listEntries, searchJimaku } from '../jimaku/client';
 import { handle } from '../shared/messaging';
 import { loadSettings } from '../shared/settings';
 import { crunchyrollKey } from '../popup/crunchyrollState';
@@ -58,6 +58,7 @@ handle({
   'mine': (req) => mine(req, deps),
   'mine.context': ({ noteId, context, req }) => lateContext(noteId, context, req, deps),
   'jimaku.search': async ({ media, query, entryId }) => searchJimaku((await loadSettings()).jimakuKey, media, query, entryId),
+  'jimaku.entries': async ({ query }) => listEntries((await loadSettings()).jimakuKey, query),
   'jimaku.fetch': async ({ file, episode }) => {
     const ep = file.episode ?? episode ?? null;
     return cachedCues(file, ep, async () => fetchJimakuCues((await loadSettings()).jimakuKey, file, ep));

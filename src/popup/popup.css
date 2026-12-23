@@ -5,6 +5,9 @@ h1 { font-size: 15px; margin: 0 0 8px; color: var(--ctp-mauve); }
 .offset { flex: 1; text-align: center; }
 input, select, button { background: var(--ctp-surface0); color: var(--ctp-text); border: 1px solid var(--ctp-surface1); border-radius: 6px; padding: 4px 8px; font: inherit; }
 select { width: 100%; margin-top: 4px; }
+.picker { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.picker span { flex: 0 0 52px; color: var(--ctp-subtext0); }
+.picker select { flex: 1; min-width: 0; margin-top: 0; }
 input { flex: 1; min-width: 0; }
 button { cursor: pointer; }
 button:hover { border-color: var(--ctp-mauve); }

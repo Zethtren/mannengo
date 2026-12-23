@@ -9,6 +9,7 @@ import type { MediaInfo } from '../shared/types';
 export interface ShowMemory {
   title: string;            // show title, for display
   entryId?: number;         // Jimaku entry: skips the title search next time
+  picked?: true;            // the user chose this entry or file themselves: never second-guess it
   query?: string;           // manual Jimaku search the user ran
   release?: string;         // releaseSignature() of the picked file
   offset?: number;          // seconds, applies to every episode

@@ -12,6 +12,7 @@ export interface CrunchyrollState {
   offset: number; // seconds, positive = subtitles later
   status: 'loading' | 'ready' | 'none' | 'error';
   error?: string;
+  episode?: number; // chosen in the popup for this video; otherwise media.episodeNumber
   media?: MediaInfo; // used by the popup for manual Jimaku search
 }
 

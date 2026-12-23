@@ -1,8 +1,9 @@
 import { unzipSync } from 'fflate';
-import type { Cue, JimakuFile, MediaInfo } from '../shared/types';
+import type { Cue, JimakuEntry, JimakuFile, MediaInfo } from '../shared/types';
 import { UserFacingError } from '../shared/types';
 import { parseSubtitles } from '../subtitles/parse';
 import { episodeFromFilename, titleScore } from './match';
+import { seasonOf, stripSeason } from './season';
 
 const BASE = 'https://jimaku.cc/api';
 const EXT_RANK: Record<string, number> = { srt: 0, ass: 1, vtt: 2, zip: 3 };
@@ -34,6 +35,45 @@ async function get(key: string, url: string): Promise<Response> {
 
 const extOf = (n: string) => n.toLowerCase().split('.').pop() ?? '';
 
+const namesOf = (e: Entry): string[] => [e.english_name, e.name, e.japanese_name].filter((n): n is string => !!n);
+/** An entry that names no season is the first one. */
+const entrySeason = (e: Entry): number => namesOf(e).map(seasonOf).find((n) => n !== undefined) ?? 1;
+/** Title match ignoring seasons, which are compared separately. */
+const score = (showTitle: string, e: Entry): number => {
+  const bare = (n?: string | null) => (n ? stripSeason(n) : n);
+  return titleScore({ site: 'crunchyroll', url: '', showTitle: stripSeason(showTitle) },
+    { name: stripSeason(e.name), english_name: bare(e.english_name), japanese_name: bare(e.japanese_name) });
+};
+
+async function searchEntries(key: string, query: string): Promise<Entry[]> {
+  return (await (await get(key, `${BASE}/entries/search?anime=true&query=${encodeURIComponent(query)}`)).json()) as Entry[];
+}
+
+/** Best title match of the wanted season; without one, the best title match, earliest season first. */
+function pickEntry(entries: Entry[], title: string, season: number | undefined): Entry | undefined {
+  return entries
+    .map((e) => ({ e, s: score(title, e), season: entrySeason(e) }))
+    .filter((x) => x.s >= 0.5 && (season === undefined || x.season === season))
+    .sort((a, b) => b.s - a.s || a.season - b.season)[0]?.e;
+}
+
+/** Everything Jimaku finds for `query`, best title match first, then by season. */
+export async function listEntries(key: string, query: string): Promise<JimakuEntry[]> {
+  requireKey(key);
+  const found = (await searchEntries(key, query)).map((e) => ({ e, s: score(query, e), base: stripSeason(e.name).toLowerCase(), season: entrySeason(e) }));
+  // Seasons are grouped by romaji name, which every entry has, and labelled with one name per group.
+  const labels = new Map<string, string>();
+  for (const x of [...found].sort((a, b) => a.season - b.season)) {
+    if (!labels.has(x.base)) labels.set(x.base, stripSeason(x.e.english_name || x.e.name));
+  }
+  return found.sort((a, b) => b.s - a.s || a.season - b.season)
+    .map((x) => ({ id: x.e.id, name: x.e.name, show: labels.get(x.base)!, season: x.season }));
+}
+
+/**
+ * This episode's files. Never another season's: if Jimaku doesn't have the season, the result is
+ * empty. A `query` the user typed is looser: it follows the season typed, else takes what fits best.
+ */
 export async function searchJimaku(key: string, media: MediaInfo, query?: string, entryId?: number): Promise<JimakuFile[]> {
   requireKey(key);
   if (entryId !== undefined) {
@@ -44,14 +84,13 @@ export async function searchJimaku(key: string, media: MediaInfo, query?: string
       // Entry removed or unreachable: fall back to the title search.
     }
   }
-  const q = query ?? media.showTitle;
-  const entries = (await (await get(key, `${BASE}/entries/search?anime=true&query=${encodeURIComponent(q)}`)).json()) as Entry[];
-  const probe = query ? { ...media, showTitle: query } : media;
-  let best: Entry | null = null;
-  let bestScore = 0;
-  for (const e of entries) {
-    const s = titleScore(probe, e);
-    if (s >= 0.5 && s > bestScore) { best = e; bestScore = s; }
+  const title = query ?? media.showTitle;
+  const season = (query ? seasonOf(query) : undefined) ?? media.seasonNumber;
+  const entries = await searchEntries(key, title);
+  let best = pickEntry(entries, title, season);
+  if (!best && query) best = pickEntry(entries, title, undefined);
+  if (!best && !query && season !== undefined && season > 1) {
+    best = pickEntry(await searchEntries(key, `${title} Season ${season}`), title, season);
   }
   if (!best) return [];
   return rankFiles(best.id, (await (await get(key, `${BASE}/entries/${best.id}/files`)).json()) as FileEntry[], media);

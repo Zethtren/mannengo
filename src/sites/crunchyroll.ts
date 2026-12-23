@@ -5,6 +5,7 @@ import {
 } from '../popup/crunchyrollState';
 import { loadShowMemory } from '../jimaku/memory';
 import { pickFileIndex } from '../jimaku/release';
+import { fileSeasonsExclude, seasonOf, writtenSeason } from '../jimaku/season';
 import { send } from '../shared/messaging';
 import type { CueStore } from '../subtitles/cueStore';
 import type { JimakuFile, MediaInfo } from '../shared/types';
@@ -32,6 +33,32 @@ const seriesIdOf = (s: { url?: unknown; '@id'?: unknown } | undefined): string |
   return undefined;
 };
 
+const tabText = (raw: string): string => raw.replace(/\s*[-–|]\s*(Watch on\s+)?Crunchyroll\s*$/i, '').replace(/^Watch\s+/i, '').trim();
+
+/** Season in a tab title like "<show> Season 2 <episode title> - Watch on Crunchyroll". */
+function tabSeason(title: string, show: string, episodeTitle: string | undefined): number | undefined {
+  let t = tabText(title);
+  if (!t.toLowerCase().startsWith(show.toLowerCase())) return undefined; // still the previous page's
+  t = t.slice(show.length);
+  if (episodeTitle && t.endsWith(episodeTitle)) t = t.slice(0, -episodeTitle.length);
+  return writtenSeason(t);
+}
+
+/** Last resort, no metadata: that same tab title, which has no episode number (see `headingEpisode`). */
+function fromSeasonTitle(title: string): Omit<MediaInfo, 'site' | 'url'> | null {
+  const m = /Crunchyroll\s*$/i.test(title) ? tabText(title).match(/^(.+?)\s+Season\s*(\d{1,2})\s+(.+)$/i) : null;
+  return m && { showTitle: m[1], seasonNumber: Number(m[2]), episodeTitle: m[3] };
+}
+
+/** Episode number from the page heading, "E11 - <title>". */
+function headingEpisode(doc: Document): number | undefined {
+  for (const h of doc.querySelectorAll('h1')) {
+    const m = h.textContent?.trim().match(/^E(\d{1,4})\s*[-–]/);
+    if (m) return Number(m[1]);
+  }
+  return undefined;
+}
+
 function fromJsonLd(doc: Document): Omit<MediaInfo, 'site' | 'url'> | null {
   for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
     let data: unknown;
@@ -45,7 +72,9 @@ function fromJsonLd(doc: Document): Omit<MediaInfo, 'site' | 'url'> | null {
         showTitle: show,
         episodeTitle: str(it.name),
         episodeNumber: num(it.episodeNumber),
-        seasonNumber: num((it.partOfSeason as { seasonNumber?: unknown } | undefined)?.seasonNumber),
+        // A season written in the name is what viewers (and Jimaku) call it; the number may only be a position.
+        seasonNumber: seasonOf(nameOf(it.partOfSeason) ?? '') ?? tabSeason(doc.title, show, str(it.name))
+          ?? num((it.partOfSeason as { seasonNumber?: unknown } | undefined)?.seasonNumber),
         seriesId: seriesIdOf((it.partOfSeries as { url?: unknown; '@id'?: unknown } | undefined)),
       };
     }
@@ -56,10 +85,7 @@ function fromJsonLd(doc: Document): Omit<MediaInfo, 'site' | 'url'> | null {
 /** "[Watch] <show> [Season N] Episode M[ - <title>][ - Watch on Crunchyroll| | Crunchyroll]" and "<show> S01E05 - <title>". */
 function fromTitle(raw: string | undefined | null): Omit<MediaInfo, 'site' | 'url'> | null {
   if (!raw) return null;
-  const t = raw
-    .replace(/\s*[-–|]\s*(Watch on\s+)?Crunchyroll\s*$/i, '')
-    .replace(/^Watch\s+/i, '')
-    .trim();
+  const t = tabText(raw);
   const m = t.match(/^(.+?)\s+(?:Season\s+(\d+)\s+)?(?:Episode|Ep\.?|E)\s*(\d+)(?:\s*[-–:|]\s*(.+))?$/i)
     ?? t.match(/^(.+?)\s+S(\d+)E(\d+)(?:\s*[-–:|]\s*(.+))?$/i)
     ?? t.match(/^(.+?)\s+()第\s*(\d+)\s*話(?:\s*[-–:|「]?\s*(.+?)」?)?$/);
@@ -97,14 +123,14 @@ export function parseCrunchyrollMedia(doc: Document, url: string): MediaInfo | n
   const meta = metadataUrl(doc);
   if (here && meta && watchId(meta) !== here) return null;
   const og = doc.querySelector('meta[property="og:title"]')?.getAttribute('content');
-  const found = fromJsonLd(doc) ?? fromTitle(og) ?? fromTitle(doc.title);
+  const found = fromJsonLd(doc) ?? fromTitle(og) ?? fromTitle(doc.title) ?? fromSeasonTitle(doc.title);
   if (!found) return null;
   // Fill season from <title> when only og:title/JSON-LD lacked it.
   const extra = found.seasonNumber === undefined ? fromTitle(doc.title) : null;
   const strip = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
   return {
     site: 'crunchyroll', url,
-    ...strip({ ...found, seasonNumber: found.seasonNumber ?? extra?.seasonNumber, thumbnailUrl: findThumbnail(doc) }),
+    ...strip({ ...found, episodeNumber: found.episodeNumber ?? headingEpisode(doc), seasonNumber: found.seasonNumber ?? extra?.seasonNumber ?? tabSeason(doc.title, found.showTitle, found.episodeTitle), thumbnailUrl: findThumbnail(doc) }),
   } as MediaInfo;
 }
 
@@ -152,7 +178,7 @@ export const crunchyroll: SiteAdapter = {
       if (!file) return;
       const seq = ++loadSeq;
       // Episode fallback for files whose name carries no episode number.
-      const cues = await send('jimaku.fetch', { file, episode: state.media?.episodeNumber ?? null });
+      const cues = await send('jimaku.fetch', { file, episode: state.episode ?? state.media?.episodeNumber ?? null });
       if (live && seq === loadSeq) store.set(cues);
     };
 
@@ -165,7 +191,7 @@ export const crunchyroll: SiteAdapter = {
       store.offset = next.offset ?? 0;
       // Only a changed selection loads: our own writes (e.g. status 'error') must not refetch.
       const selected = (st: CrunchyrollState) => st.files?.[st.selectedIndex]?.url;
-      if (next.selectedIndex !== prev.selectedIndex || selected(next) !== selected(prev)) {
+      if (next.episode !== prev.episode || next.selectedIndex !== prev.selectedIndex || selected(next) !== selected(prev)) {
         load(next.files?.[next.selectedIndex]).catch(fail);
       }
     };
@@ -185,12 +211,18 @@ export const crunchyroll: SiteAdapter = {
       if (!live) return;
       const offset = mem?.offset ?? 0;
       store.offset = offset;
-      const files = await send('jimaku.search', {
+      let files = await send('jimaku.search', {
         media,
         ...(mem?.query ? { query: mem.query } : {}),
         ...(mem?.entryId !== undefined ? { entryId: mem.entryId } : {}),
       });
       if (!live) return;
+      // Entries remembered before seasons were compared (or from a loose search) can be another season's.
+      if (mem?.entryId !== undefined && !mem.picked && media.seasonNumber !== undefined
+        && fileSeasonsExclude(files.map((f) => f.name), media.seasonNumber)) {
+        files = await send('jimaku.search', { media });
+        if (!live) return;
+      }
       const selectedIndex = pickFileIndex(files, media.episodeNumber, mem?.release);
       await write({ files, selectedIndex, offset, status: files.length ? 'ready' : 'none' });
       await load(files[selectedIndex]);

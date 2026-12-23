@@ -20,6 +20,10 @@ Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jim
 
 `npm run build:dict` downloads JMdict, Kanjium and Wiktionary data (licenses in NOTICE.md) and JPDB word-frequency ranks (`JPDB_v2.2_Frequency_Kana.zip` from github.com/Kuuuube/yomitan-dictionaries), used to rank lookups like Yomitan with a frequency dictionary and shown as "JPDB n" in the popup. The JPDB data has no explicit license: it is scraped from jpdb.io, so treat it as personal use only and do not redistribute builds that include it.
 
+## Crunchyroll subtitles
+
+The show, season and episode are read from the page and tab title, and the matching Jimaku files are loaded. The toolbar popup shows them as Show, Season, Episode and File dropdowns, so you can correct a wrong guess. Show, season and file choices are remembered for that season of the show; an episode choice applies to the current video only. If Jimaku lacks the season, nothing is loaded instead of another season's files.
+
 ## How words are matched
 
 - The text as written always wins. Only if it matches nothing are these spellings tried: extra `っ`/`ー` removed (すっっごーーい → すごい, as in Yomitan), all-hiragana text in katakana (てきすと → テキスト), and drawn-out vowels or `〜` as one long vowel (うおお〜 → うぉー). Drawn-out vowels match interjections only.
