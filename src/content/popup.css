@@ -14,6 +14,8 @@
   text-shadow: 0 1px 2px var(--ctp-crust);
 }
 .km-overlay[hidden] { display: none; }
+.km-overlay ruby { ruby-position: over; ruby-align: center; }
+.km-overlay rt { font-size: 0.45em; line-height: 1.1; font-weight: 500; color: var(--ctp-subtext0); user-select: none; -webkit-user-select: none; }
 .km-overlay ::selection { background: var(--ctp-mauve); color: var(--ctp-base); }
 
 /* Matched word, drawn over the subtitle while the popup is open. */

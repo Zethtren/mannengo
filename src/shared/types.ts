@@ -1,5 +1,7 @@
 export type SiteId = 'youtube' | 'netflix' | 'disney' | 'max' | 'crunchyroll' | 'viki';
-export interface Cue { start: number; end: number; text: string }           // seconds
+/** A reading to draw above text.slice(start, end). */
+export interface Ruby { start: number; end: number; reading: string }
+export interface Cue { start: number; end: number; text: string; ruby?: Ruby[] } // start/end in seconds
 export interface MediaInfo {
   site: SiteId; url: string; showTitle: string;
   episodeTitle?: string; seasonNumber?: number; episodeNumber?: number;
@@ -49,4 +51,4 @@ export class UserFacingError extends Error {
   constructor(message: string, public fix?: string, public action?: UserFacingAction) { super(message); this.name = 'UserFacingError'; }
 }
 /** A span of a subtitle line, in UTF-16 offsets. `word` = the dictionary knows it. */
-export interface Segment { start: number; end: number; word: boolean }
+export interface Segment { start: number; end: number; word: boolean; ruby?: Ruby[]; name?: true } // ruby: likely readings of its kanji; name: a name that is not in the word dictionary

@@ -12,6 +12,7 @@ export interface Settings {
   resumeOnLeave: boolean;          // true: close popup + resume once the mouse leaves subtitle/popup
   scanModifier: 'None' | 'Shift' | 'Alt' | 'Control' | 'Meta';  // 'None' = plain hover
   subtitle: { fontSizePx: number; bottomPct: number }; // 32, 10
+  furigana: 'off' | 'provided' | 'all'; // 'provided' = only readings the subtitles wrote in brackets; 'all' = ours too
   contextLines: number;            // 3
 }
 
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   resumeOnLeave: true,
   scanModifier: 'None',
   subtitle: { fontSizePx: 32, bottomPct: 10 },
+  furigana: 'provided',
   contextLines: 3,
 };
 

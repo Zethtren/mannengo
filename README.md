@@ -24,6 +24,8 @@ Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jim
 
 The show, season and episode are read from the page and tab title, and the matching Jimaku files are loaded. The toolbar popup shows them as Show, Season, Episode and File dropdowns, so you can correct a wrong guess. Show, season and file choices are remembered for that season of the show; an episode choice applies to the current video only. If Jimaku lacks the season, nothing is loaded instead of another season's files.
 
+Readings that a subtitle file writes in brackets, like `撫子(なでしこ)`, are taken out of the line and can be shown as furigana above the kanji. **Settings → Subtitles → Furigana** has three choices: Off, Provided (only those readings; the default) and All (every other word too: a reading the file gave for that word on another line, else the likeliest one from the JMdict and JMnedict dictionaries, which can be wrong for words with several readings and for unusual names). The bracketed readings are left out of lookups and cards. Speaker names such as `（リン）` stay as they are.
+
 ## How words are matched
 
 - The text as written always wins. Only if it matches nothing are these spellings tried: extra `っ`/`ー` removed (すっっごーーい → すごい, as in Yomitan), all-hiragana text in katakana (てきすと → テキスト), and drawn-out vowels or `〜` as one long vowel (うおお〜 → うぉー). Drawn-out vowels match interjections only.

@@ -6,7 +6,10 @@ export interface ShardLoader {
   terms(shard: number): Promise<Record<string, number[]>>;
   /** dict/entries/<chunk>.json: entry id → entry. */
   entries(chunk: number): Promise<Record<number, DictEntry>>;
+  /** dict/names/<shard>.json: name → usual reading, and how many known people read it so. */
+  names?(shard: number): Promise<Names>;
 }
+export type Names = Record<string, [reading: string, people: number]>;
 
 const CACHE_SIZE = 64;
 
@@ -32,11 +35,11 @@ class Lru<V> {
 
 /**
  * Loads shards over fetch. `baseUrl` is the dict directory, normally
- * `browser.runtime.getURL('dict/')`. Keeps the 64 most recently used term shards
- * and the 64 most recently used entry chunks. A missing (404) file is treated as empty; a missing
+ * `browser.runtime.getURL('dict/')`. Keeps the `cacheSize` most recently used term shards,
+ * entry chunks and name shards (each). A missing (404) file is treated as empty; a missing
  * terms shard (a full build writes all of them) logs one warning per loader.
  */
-export function fetchShardLoader(baseUrl: string): ShardLoader {
+export function fetchShardLoader(baseUrl: string, cacheSize = CACHE_SIZE): ShardLoader {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
   let warned = false;
   const getJson = async <T>(path: string): Promise<T> => {
@@ -51,9 +54,11 @@ export function fetchShardLoader(baseUrl: string): ShardLoader {
     if (!res.ok) throw new Error(`Dictionary file ${path} failed to load (HTTP ${res.status})`);
     return (await res.json()) as T;
   };
-  const terms = new Lru<Record<string, number[]>>(CACHE_SIZE);
-  const entries = new Lru<Record<number, DictEntry>>(CACHE_SIZE);
+  const terms = new Lru<Record<string, number[]>>(cacheSize);
+  const entries = new Lru<Record<number, DictEntry>>(cacheSize);
+  const names = new Lru<Names>(cacheSize);
   return {
+    names: (shard) => names.get(shard, () => getJson(`names/${shard}.json`)),
     terms: (shard) => terms.get(shard, () => getJson(`terms/${shard}.json`)),
     entries: (chunk) => entries.get(chunk, () => getJson(`entries/${chunk}.json`)),
   };

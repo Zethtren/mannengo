@@ -56,6 +56,14 @@ describe('options page', () => {
     expect(saveSettings).toHaveBeenLastCalledWith({ ai: expect.objectContaining({ provider: 'anthropic', model: ADAPTERS.anthropic.defaultModel }) });
   });
 
+  it('saves the furigana choice', async () => {
+    const root = await mount();
+    const sel = root.querySelector<HTMLSelectElement>('#furigana')!;
+    expect([sel.value, [...sel.options].map((o) => o.value)]).toEqual(['provided', ['off', 'provided', 'all']]);
+    change(sel, 'all');
+    expect(saveSettings).toHaveBeenLastCalledWith({ furigana: 'all' });
+  });
+
   it('AI off saves ai null', async () => {
     current.ai = { provider: 'openai', baseUrl: 'u', apiKey: 'k', model: 'm' };
     const root = await mount();

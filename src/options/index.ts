@@ -81,6 +81,10 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   onChange(jimaku, () => void saveSettings({ jimakuKey: jimaku.value.trim() }));
   const saveSub = () => void saveSettings({ subtitle: { fontSizePx: Number(fontSize.value) || 32, bottomPct: Number(bottom.value) || 0 } });
   onChange(fontSize, saveSub); onChange(bottom, saveSub);
+  const furigana = el('select', { id: 'furigana' },
+    el('option', { value: 'off' }, 'Off'), el('option', { value: 'provided' }, 'Provided (from the subtitles)'), el('option', { value: 'all' }, 'All (from the dictionary too)'));
+  furigana.value = s.furigana;
+  onChange(furigana, () => void saveSettings({ furigana: furigana.value as Settings['furigana'] }));
   const savedText = el('span', { id: 'saved-summary' }, 'Checking…');
   const clear = el('button', { id: 'clear-saved', type: 'button' }, 'Clear saved subtitles');
   const showSaved = (n: SavedSummary) => {
@@ -92,7 +96,7 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   };
   const refreshSaved = () => savedSummary().then(showSaved, (e) => { savedText.textContent = msg(e); });
   clear.addEventListener('click', () => void clearSaved().then(refreshSaved, (e) => { savedText.textContent = msg(e); }));
-  section('Subtitles', row('Jimaku API key', jimaku), row('Font size (px)', fontSize), row('Bottom offset (%)', bottom),
+  section('Subtitles', row('Jimaku API key', jimaku), row('Font size (px)', fontSize), row('Bottom offset (%)', bottom), row('Furigana', furigana),
     el('div', { class: 'row' }, savedText, clear));
   void refreshSaved();
 

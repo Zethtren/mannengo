@@ -2,7 +2,7 @@
 
 Mannengo is licensed GPL-3.0-or-later. It uses the following works and data:
 
-- JMdict / EDRDG dictionary files, (c) Electronic Dictionary Research and Development Group, CC BY-SA 4.0. https://www.edrdg.org/edrdg/licence.html
+- JMdict and JMnedict / EDRDG dictionary files, (c) Electronic Dictionary Research and Development Group, CC BY-SA 4.0. https://www.edrdg.org/edrdg/licence.html
 - Kanjium pitch accent data, CC BY-SA 4.0. https://github.com/mifunetoshiro/kanjium
 - Wiktionary (via kaikki.org), CC BY-SA. https://kaikki.org
 - JPDB frequency list (jpdb.io, via Kuuuube/yomitan-dictionaries). No explicit license; personal use. https://github.com/Kuuuube/yomitan-dictionaries

@@ -1,4 +1,5 @@
 import type { Cue } from '../shared/types';
+import { collectReadings, extractFurigana } from './inlineFurigana';
 
 const byStart = (a: Cue, b: Cue) => a.start - b.start;
 
@@ -6,14 +7,15 @@ export class CueStore {
   /** seconds, applied on read: a cue is active when start <= t - offset < end */
   offset = 0;
   private cues: Cue[];
+  private known: Map<string, string> | null = null;
   private listeners = new Set<() => void>();
 
   constructor(cues: Cue[] = []) {
-    this.cues = [...cues].sort(byStart);
+    this.cues = cues.map(extractFurigana).sort(byStart);
   }
 
   set(cues: Cue[]): void {
-    this.cues = [...cues].sort(byStart);
+    this.cues = cues.map(extractFurigana).sort(byStart);
     this.emit();
   }
 
@@ -21,7 +23,8 @@ export class CueStore {
    * For DOM sites: same text overlapping/adjacent in time extends end instead of duplicating.
    * Returns the stored cue so a live caption source can later close its `end` in place.
    */
-  push(cue: Cue): Cue {
+  push(live: Cue): Cue {
+    const cue = extractFurigana(live);
     for (let i = this.cues.length - 1; i >= 0 && i >= this.cues.length - 8; i--) {
       const c = this.cues[i];
       if (c.text === cue.text && cue.start <= c.end && cue.end >= c.start) {
@@ -37,6 +40,9 @@ export class CueStore {
     this.emit();
     return stored;
   }
+
+  /** Readings this file gives for whole words, to reuse where it writes them without one. */
+  readings(): Map<string, string> { return (this.known ??= collectReadings(this.cues)); }
 
   get size(): number { return this.cues.length; }
 
@@ -71,6 +77,7 @@ export class CueStore {
   }
 
   private emit(): void {
+    this.known = null;
     for (const cb of [...this.listeners]) cb();
   }
 }

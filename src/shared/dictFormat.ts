@@ -12,4 +12,6 @@ export function shardOf(term: string): number { return fnv1a(term) % SHARD_COUNT
 // dist layout: dict/meta.json {version, entryCount, builtAt}
 //              dict/terms/<shard>.json  : Record<term, number[]>   (term = headword or kana reading -> entry ids)
 //              dict/entries/<id >> 8>.json : Record<id, DictEntry>
+//              dict/names/<shard>.json : Record<name, [reading, people]> (people = how many real people in JMnedict read it so)
+export function nameShardOf(name: string): number { return name.charCodeAt(0) % 256; }
 export function entryChunkOf(id: number): number { return id >> 8; }

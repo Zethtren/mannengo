@@ -1,4 +1,4 @@
-// Port of distributeFurigana and its helpers from Yomitan's ext/js/language/ja/japanese.js
+// Port of distributeFurigana, distributeFuriganaInflected and their helpers from Yomitan's ext/js/language/ja/japanese.js
 // (GPL-3.0, github.com/yomidevs/yomitan @ 93f66dd291bf3ed82a8841ed3cc8bc12c7141f0b).
 
 /** A piece of a word; `reading` is '' where the text is already its own reading. */
@@ -54,4 +54,42 @@ export function distributeFurigana(term: string, reading: string): FuriganaSegme
     else groups.push({ isKana: isKana(c), text: c });
   }
   return split(reading, groups) ?? [{ text: term, reading }];
+}
+
+const commonPrefix = (a: string, b: string): number => {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return i;
+};
+
+/** Same, for a word as it appears in text (`source`): 食べる/たべる/食べた → 食(た) べた. */
+export function distributeFuriganaInflected(term: string, reading: string, source: string): FuriganaSegment[] {
+  const src = toHira(source);
+  let main = term;
+  let stem = commonPrefix(toHira(term), src);
+  const readingStem = commonPrefix(toHira(reading), src);
+  if (readingStem > 0 && readingStem >= stem) { // written in kana
+    main = reading;
+    stem = readingStem;
+    reading = source.slice(0, stem) + reading.slice(stem);
+  }
+  const out: FuriganaSegment[] = [];
+  if (stem > 0) {
+    main = source.slice(0, stem) + main.slice(stem);
+    let end = 0;
+    for (const s of distributeFurigana(main, reading)) {
+      const start = end;
+      end += s.text.length;
+      if (end <= stem) out.push(s);
+      else if (start < stem) out.push({ text: main.slice(start, stem), reading: '' });
+      if (end >= stem) break;
+    }
+  }
+  if (stem < source.length) {
+    const rest = source.slice(stem);
+    const last = out[out.length - 1];
+    if (last && !last.reading) last.text += rest;
+    else out.push({ text: rest, reading: '' });
+  }
+  return out;
 }

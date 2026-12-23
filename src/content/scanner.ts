@@ -16,13 +16,18 @@ const MAX_SCAN = 20;
 const HOVER_REST_MS = 90;
 const OVERLAY_SELECTOR = '[data-km-overlay]';
 
+/** Text nodes of the subtitle itself, without furigana (<rt>). */
+function subtitleNodes(container: Node): Text[] {
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.parentNode?.nodeName !== 'RT') nodes.push(n as Text);
+  return nodes;
+}
+
 function overlayTextNodes(root: ShadowRoot | Document): { container: Element; nodes: Text[] } | null {
   const container = root.querySelector(OVERLAY_SELECTOR);
   if (!container) return null;
-  const nodes: Text[] = [];
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
-  return { container, nodes };
+  return { container, nodes: subtitleNodes(container) };
 }
 
 function rectContains(r: DOMRect, x: number, y: number): boolean {
@@ -59,7 +64,7 @@ export const defaultCaretFromPoint: CaretFromPoint = (x, y, root) => {
     if (r) native.push({ node: r.startContainer, offset: r.startOffset });
   } catch { /* ignore */ }
   for (const c of native) {
-    if (c.node.nodeType !== Node.TEXT_NODE) continue;
+    if (c.node.nodeType !== Node.TEXT_NODE || c.node.parentNode?.nodeName === 'RT') continue;
     // Carets land between glyphs; when over the right half of a glyph they point past it (Yomitan does the same check).
     for (const off of [c.offset, c.offset - 1]) {
       const r = charRect(c.node as Text, off);
@@ -204,22 +209,27 @@ export class Scanner {
     if (!cue) return;
     const hit = scanTextAt(this.root, x, y, MAX_SCAN, this.opts.caretFromPoint);
     if (!hit) return;
-    let { text, offset } = hit;
+    // Furigana splits the line into several nodes: work with offsets into the whole line.
+    const nodes = subtitleNodes(this.el);
+    const line = nodes.map((n) => n.data).join('');
+    let { text } = hit;
+    let offset = hit.offset + nodes.slice(0, nodes.indexOf(hit.node)).reduce((sum, n) => sum + n.length, 0);
     // Like Yomitan's parser: the hovered character belongs to a word; look that whole word up
     // from its start, so every character of 学校 gives 学校 (not 校 for the second one).
-    const segs = await this.prefetch(hit.node.data);
+    const segs = await this.prefetch(line);
     if (this.overlay.cue !== cue) return;
     if (segs?.length) {
       const seg = segs.find((s) => offset >= s.start && offset < s.end);
       if (!seg || !seg.word) { this.lastKey = ''; return; }
-      offset = seg.start;
+      // A name the dictionary lacks: look up its characters one by one instead.
+      if (!seg.name) offset = seg.start;
       // Just this word: the segmenter already chose the boundaries, so the popup leads with it.
-      text = hit.node.data.slice(seg.start, seg.end);
+      text = line.slice(offset, seg.end);
     }
     const key = `${offset}\u0000${text}`;
     if (key === this.lastKey) return; // still on the same word/glyph
     this.lastKey = key;
-    void this.lookup(text, cue, (results) => this.rangeRect(hit.node, offset, results[0].matchedText.length));
+    void this.lookup(text, cue, (results) => this.rangeRect(offset, results[0].matchedText.length));
   }
 
   /** Clear the "same glyph" memo, e.g. when the popup closes, so re-hovering reopens it. */
@@ -269,9 +279,7 @@ export class Scanner {
   }
 
   private textBetween(sr: StaticRange): string {
-    const nodes: Text[] = [];
-    const w = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n as Text);
+    const nodes = subtitleNodes(this.el);
     const si = nodes.indexOf(sr.startContainer as Text), ei = nodes.indexOf(sr.endContainer as Text);
     if (si < 0 || ei < 0) {
       // Element-boundary endpoints: let a live Range do the walking.
@@ -279,7 +287,9 @@ export class Scanner {
         const r = document.createRange();
         r.setStart(sr.startContainer, sr.startOffset);
         r.setEnd(sr.endContainer, sr.endOffset);
-        return r.toString();
+        const picked = r.cloneContents();
+        picked.querySelectorAll('rt').forEach((rt) => rt.remove());
+        return picked.textContent ?? '';
       } catch { return ''; }
     }
     let out = '';
@@ -315,12 +325,25 @@ export class Scanner {
     this.opts.onHit({ results, rect: rectFor(results), cue });
   }
 
-  private rangeRect(node: Text, offset: number, len: number): DOMRect {
+  /** Box around `len` characters of the line, not counting the furigana above them. */
+  private rangeRect(offset: number, len: number): DOMRect {
     try {
-      const range = document.createRange();
-      range.setStart(node, offset);
-      range.setEnd(node, Math.min(node.length, offset + Math.max(1, len)));
-      return range.getBoundingClientRect();
+      const nodes = subtitleNodes(this.el); // read now: furigana may have been drawn since the hover
+      const rects: DOMRect[] = [];
+      const end = offset + Math.max(1, len);
+      let at = 0;
+      for (const node of nodes) {
+        const from = Math.max(offset, at) - at, to = Math.min(end, at + node.length) - at;
+        at += node.length;
+        if (from >= to) continue;
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        rects.push(range.getBoundingClientRect());
+      }
+      if (rects.length === 1) return rects[0];
+      const left = Math.min(...rects.map((r) => r.left)), top = Math.min(...rects.map((r) => r.top));
+      return new DOMRect(left, top, Math.max(...rects.map((r) => r.right)) - left, Math.max(...rects.map((r) => r.bottom)) - top);
     } catch {
       return this.el.getBoundingClientRect();
     }
