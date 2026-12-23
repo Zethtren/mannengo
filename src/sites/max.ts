@@ -3,7 +3,7 @@ import type { SiteAdapter } from './adapter';
 import { hostIs, largestVideo } from './dom';
 import { domCaptionSource } from './domCaptions';
 
-// asbplayer (MIT, github.com/killergerbah/asbplayer @ d096688) reads Max subtitles from the
+// asbplayer (AGPL-3.0, no code used; github.com/killergerbah/asbplayer @ d096688) reads Max subtitles from the
 // manifest (extension/src/entrypoints/hbo-max-page.ts) and has no DOM caption selectors. These are
 // Max's caption renderer test ids / class prefixes. Not yet verified live 2026-12-19.
 export const MAX_CAPTION_SELECTORS = [

@@ -3,7 +3,7 @@ import type { SiteAdapter } from './adapter';
 import { hostIs, largestVideo } from './dom';
 import { domCaptionSource } from './domCaptions';
 
-// asbplayer (MIT, github.com/killergerbah/asbplayer @ d096688) reads Disney+ subtitles from the
+// asbplayer (AGPL-3.0, no code used; github.com/killergerbah/asbplayer @ d096688) reads Disney+ subtitles from the
 // m3u8 playlist (extension/src/entrypoints/disney-plus-page.ts) and only borrows its
 // "searchShadowRootsForVideoElements" hint (pages.json); there are no DOM caption selectors there.
 // These are the DSS / Hive subtitle renderer classes. Not yet verified live 2026-12-19.

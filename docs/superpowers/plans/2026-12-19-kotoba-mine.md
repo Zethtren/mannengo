@@ -24,7 +24,7 @@
 - Context window = 3 cues before and 3 after (`contextLines: 3`).
 - Project license **GPL-3.0-or-later**. That lets us copy Yomitan code (GPL-3.0) directly. Keep attribution comments on copied code. Data licenses (JMdict EDRDG, Kanjium CC BY-SA, Wiktionary CC BY-SA) are credited in `NOTICE.md`.
 - Reuse open source over writing from scratch. If integrating a library is harder than writing the code, read it for reference and write our own instead. Primary references:
-  - **asbplayer** (MIT, github.com/killergerbah/asbplayer): per-site subtitle detection, Anki export, audio recording.
+  - **asbplayer** (AGPL-3.0, corrected 2026-12-23; reference only, no code used; github.com/killergerbah/asbplayer): per-site subtitle detection, Anki export, audio recording.
   - **Yomitan** (GPL-3.0, github.com/yomidevs/yomitan): `ext/js/language/ja/japanese-transforms.js` deinflection, text scanner, popup.
   - **jmdict-simplified** (github.com/scriptin/jmdict-simplified) release JSON.
   - **Kanjium** (github.com/mifunetoshiro/kanjium) `data/source_files/raw/accents.txt`.

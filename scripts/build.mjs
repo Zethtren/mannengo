@@ -34,6 +34,7 @@ copy(at('src/popup/index.html'), join(dist, 'popup/index.html'));
 copy(at('src/options/options.css'), join(dist, 'options/options.css'));
 copy(at('src/popup/popup.css'), join(dist, 'popup/popup.css'));
 copy(at('data/dict'), join(dist, 'dict'));
+for (const f of ['LICENSE', 'NOTICE.md', 'THIRD_PARTY_LICENSES.txt']) copy(at(f), join(dist, f)); // must travel with the app
 if (existsSync(at('src/content'))) {
   for (const f of readdirSync(at('src/content')).filter((f) => f.endsWith('.css'))) copy(at('src/content', f), join(dist, f));
 }

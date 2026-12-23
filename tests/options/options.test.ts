@@ -56,6 +56,13 @@ describe('options page', () => {
     expect(saveSettings).toHaveBeenLastCalledWith({ ai: expect.objectContaining({ provider: 'anthropic', model: ADAPTERS.anthropic.defaultModel }) });
   });
 
+  it('credits the dictionaries and links the licence files that ship with the app', async () => {
+    const root = await mount();
+    expect(root.querySelector('#credits')!.textContent).toContain('Electronic Dictionary Research and Development Group');
+    const hrefs = [...root.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(expect.arrayContaining(['../LICENSE', '../NOTICE.md', 'https://www.edrdg.org/edrdg/licence.html']));
+  });
+
   it('saves the furigana choice', async () => {
     const root = await mount();
     const sel = root.querySelector<HTMLSelectElement>('#furigana')!;

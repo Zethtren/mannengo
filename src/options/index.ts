@@ -202,6 +202,12 @@ export async function initOptions(root: HTMLElement): Promise<void> {
     el('p', { class: 'hint' }, 'Rebuilding or reinstalling Mannengo can reset these settings. Export them to a file and import it after an update. The file contains your API keys: keep it private.'),
     el('div', { class: 'row' }, exportBtn, importBtn, importFile, backupResult));
 
+  const link = (text: string, href: string) => el('a', { href, target: '_blank', rel: 'noreferrer' }, text);
+  section('About',
+    el('p', { class: 'hint' }, 'Mannengo is free software under the GNU GPL, version 3 or later, with no warranty. ', link('Source code', 'https://github.com/Zethtren/mannengo'), ' · ', link('Licence', '../LICENSE'), ' · ', link('All credits', '../NOTICE.md')),
+    el('p', { id: 'credits', class: 'hint' }, 'Words and names: JMdict and JMnedict, property of the ', link('Electronic Dictionary Research and Development Group', 'https://www.edrdg.org/'),
+      ', used in conformance with its ', link('licence', 'https://www.edrdg.org/edrdg/licence.html'), '. Pitch accents: Kanjium. Japanese definitions: Wiktionary. Word frequencies: JPDB. Parts of the lookup code: Yomitan.'));
+
   if (!(await hasAllSitesAccess())) {
     root.prepend(el('div', { id: 'host-permission-warning', class: 'banner', role: 'alert' },
       el('strong', {}, 'Mannengo cannot run on video sites yet. '),

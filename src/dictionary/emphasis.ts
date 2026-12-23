@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2024-2026  Yomitan Authors
+ * Copyright (C) 2026  Mannengo contributors (modified from Yomitan, 2026)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 // Spellings that stretch a word for effect (すっっごーーい, うおお〜), reduced to dictionary spellings.
 
 /** っ, ッ and ー: what Yomitan treats as emphatic. */

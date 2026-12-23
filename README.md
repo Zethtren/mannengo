@@ -2,17 +2,44 @@
 
 Safari Web Extension (macOS, MV3, TypeScript) for Japanese sentence mining: hover-lookup on subtitles from YouTube, Netflix, Disney+, Max, Crunchyroll and Rakuten Viki, and one-click Anki cards.
 
-## Setup (local, unsigned build)
+<img src="assets/icon.svg" width="128" alt="Mannengo icon: a fountain pen nib">
 
-1. `npm install`
-2. `npm run build:dict` — downloads JMdict / Kanjium / Wiktionary / JPDB frequency data and writes `data/dict/` (needed once; `scripts/build-app.sh` refuses to run without it).
-3. `scripts/build-app.sh` — builds the extension and the macOS container app (ad-hoc signed) and prints the `.app` path.
-4. Open the built `Mannengo.app` once (this registers the extension with Safari).
-5. Safari → Settings → Advanced → enable "Show features for web developers", then Develop → **Allow Unsigned Extensions** (needed again after every Safari restart).
-6. Safari → Settings → Extensions → enable **Mannengo**.
-7. Same pane → Mannengo → **Always Allow on Every Website** (or Edit Websites… → Other Websites: Allow). Without this Safari asks per site and the content script does not run; the Settings page shows a warning while access is missing.
-8. Anki: install AnkiConnect (add-on code `2055492159`), then Tools → Add-ons → AnkiConnect → Config and add the extension origin shown on the Mannengo Settings page (`safari-web-extension://…`) to `webCorsOriginList`. Restart Anki.
-9. Open Mannengo Settings (toolbar icon → Open settings) and choose a deck.
+## Install
+
+Mannengo is a third-party app that isn't signed or notarized by Apple, so there is no ready-made download: you build it on your own Mac, and Safari needs a setting turned on to accept it.
+
+**You need**
+- A Mac with Safari. Tested on macOS 27.2.
+- [Xcode](https://apps.apple.com/app/xcode/id497799835), the full app in `/Applications`, opened once so it can finish setting up. Tested with 27.3; older versions may not open the project.
+- [Node.js](https://nodejs.org/). Tested with 26.
+- [Anki](https://apps.ankiweb.net/), if you want to make cards.
+
+**Build it**
+
+    git clone https://github.com/Zethtren/mannengo.git
+    cd mannengo
+    npm ci
+    npm run build:dict       # once: downloads about 100 MB of dictionaries
+    scripts/build-app.sh     # prints where the app is
+    open app/build/Build/Products/Debug/Mannengo.app
+
+**Turn it on in Safari**
+1. Safari → Settings → Advanced → turn on **Show features for web developers**.
+2. Develop menu → **Allow Unsigned Extensions** (in some versions: Safari → Settings → Developer). Safari turns this off every time it quits, so repeat this step after restarting Safari.
+3. Safari → Settings → Extensions → turn on **Mannengo**.
+4. In the same place, choose **Always Allow on Every Website**. Otherwise Safari asks for each site, and Mannengo doesn't run until you allow it.
+
+That setting lets any unsigned extension run, not only this one, so only turn on extensions you trust.
+
+**Connect Anki**
+1. In Anki: Tools → Add-ons → Get Add-ons → `2055492159` (AnkiConnect), then restart Anki.
+2. Tools → Add-ons → AnkiConnect → Config: add the address shown on Mannengo's Settings page (`safari-web-extension://…`) to `webCorsOriginList`, then restart Anki again.
+3. In Mannengo's Settings (toolbar icon → Open settings), choose a deck.
+
+For Crunchyroll, also add your [Jimaku](https://jimaku.cc/) API key in Settings → Subtitles.
+
+**Update:** `git pull`, `npm ci`, `npm run build:dict`, `scripts/build-app.sh`, then open the app again.
+**Remove:** turn it off in Safari's Extensions settings, then delete the `mannengo` folder.
 
 Supported sites: YouTube, Netflix, Disney+, Max, Crunchyroll (subtitles from Jimaku; needs a Jimaku API key) and Rakuten Viki. DRM sites (Netflix, Disney+, Max, Crunchyroll, Viki) produce text-only cards (no screenshot or audio).
 
@@ -37,9 +64,16 @@ Readings that a subtitle file writes in brackets, like `撫子(なでしこ)`, a
     npm install
     npm test
     npm run build     # outputs extension/dist/
-
-Licensed GPL-3.0-or-later. See NOTICE.md for credits.
+    node scripts/make-icons.mjs   # after changing assets/icon.svg
 
 ## Image search
 
 Optional, off by default. Uses the Brave Search API images endpoint (needs your own API key). Pricing checked 2026-12-19: Brave has no unlimited free plan; the Search plan is $5 per 1,000 requests with $5 of free credits applied monthly (about 1,000 free requests/month; the page banner also says "up to $20"), and a card on file is likely required. Image search appears covered by the Search plan with no separate price. Failures (including HTTP 429) return no images and never block card creation.
+
+## Licence
+
+[GPL-3.0-or-later](LICENSE). Sources and credits are in [NOTICE.md](NOTICE.md).
+
+Mannengo is made to be free. It includes code from Yomitan, whose licence doesn't allow adding a rule against commercial use, so there isn't one. What does apply: anyone who distributes a version, paid or not, must pass on the same freedoms and the source code, and may not use Mannengo's name or logo for it.
+
+Please don't share the built app: it contains JPDB frequency data, which has no licence for redistribution. Share this repository instead.

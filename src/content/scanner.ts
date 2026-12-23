@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2024-2026  Yomitan Authors
+ * Copyright (C) 2026  Mannengo contributors (modified from Yomitan, 2026)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 // Text scanning approach adapted from Yomitan (GPL-3.0, github.com/yomidevs/yomitan):
 // ext/js/language/text-scanner.js + ext/js/dom/document-util.js — caret-from-point, then read
 // forward a bounded number of characters, verifying the caret actually sits on the hovered glyph.

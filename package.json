@@ -11,6 +11,8 @@
     "build:dict": "node scripts/build-dict.mjs"
   },
   "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/Zethtren/mannengo",
+  "repository": { "type": "git", "url": "git+https://github.com/Zethtren/mannengo.git" },
   "type": "module",
   "devDependencies": {
     "@types/webextension-polyfill": "^0.12.6",

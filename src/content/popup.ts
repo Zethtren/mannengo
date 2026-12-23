@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2024-2026  Yomitan Authors
+ * Copyright (C) 2026  Mannengo contributors (modified from Yomitan, 2026)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 // Popup structure (headword + furigana, pitch graph, sense list) modelled on Yomitan's display
 // (GPL-3.0, github.com/yomidevs/yomitan: ext/js/display/display-generator.js). The pitch graph is
 // adapted from ext/js/display/pronunciation-generator.js#createPronunciationGraph and

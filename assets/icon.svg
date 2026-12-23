@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Mannengo icon: a fountain pen nib. Original artwork. Run scripts/make-icons.mjs after changing it. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#564683"/><stop offset="1" stop-color="#2c2547"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fdeec4"/><stop offset=".5" stop-color="#f2cf7e"/><stop offset=".5" stop-color="#dba94e"/><stop offset="1" stop-color="#f0cb7c"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <g transform="rotate(38 512 512)">
+    <path d="M392 196 H632 L650 330 C742 452 700 590 512 868 C324 590 282 452 374 330 Z" fill="url(#gold)"/>
+    <path d="M392 196 H632 L643 276 H381 Z" fill="#cba6f7"/>
+    <path d="M512 500 V850" stroke="#1e1e2e" stroke-width="20" stroke-linecap="round"/>
+    <circle cx="512" cy="482" r="44" fill="#1e1e2e"/>
+  </g>
+</svg>

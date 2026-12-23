@@ -1,4 +1,4 @@
-// JMdict tag codes → descriptions (from jmdict-simplified "tags"). Generated; descriptions are what
+// JMdict tag codes → descriptions, from JMdict (EDRDG, CC BY-SA 4.0) via jmdict-simplified "tags". Generated; descriptions are what
 // DictEntry senses store, so the popup maps them back to codes for short labels.
 export const JMDICT_TAGS: Record<string, string> = {
   "Buddh": "Buddhism",

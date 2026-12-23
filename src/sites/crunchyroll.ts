@@ -15,7 +15,7 @@ import { requestTopMediaInfo } from './frames';
 
 // Watch-page metadata, most structured source first: JSON-LD TVEpisode, then og:title, then
 // <title>. Formats modelled on asbplayer's "<series> SxxEyy - <title>" basename
-// (github.com/killergerbah/asbplayer @ d096688, extension/src/entrypoints/crunchyroll-page.ts).
+// (AGPL-3.0, no code used; github.com/killergerbah/asbplayer @ d096688, extension/src/entrypoints/crunchyroll-page.ts).
 // Not yet verified live 2026-12-19.
 
 const num = (v: unknown): number | undefined => {

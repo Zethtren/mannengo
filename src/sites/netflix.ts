@@ -3,7 +3,7 @@ import type { SiteAdapter } from './adapter';
 import { hostIs, largestVideo } from './dom';
 import { domCaptionSource } from './domCaptions';
 
-// asbplayer (MIT, github.com/killergerbah/asbplayer @ d096688) reads Netflix subtitles through the
+// asbplayer (AGPL-3.0, no code used; github.com/killergerbah/asbplayer @ d096688) reads Netflix subtitles through the
 // player API (extension/src/entrypoints/netflix-page.ts) and has no DOM caption selectors, so these
 // are the long-standing Netflix timed-text classes. Not yet verified live 2026-12-19.
 export const NETFLIX_CAPTION_SELECTORS = ['.player-timedtext-text-container', '.player-timedtext'];

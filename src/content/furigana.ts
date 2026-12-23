@@ -1,3 +1,8 @@
+/*
+ * Copyright (C) 2024-2026  Yomitan Authors
+ * Copyright (C) 2026  Mannengo contributors (modified from Yomitan, 2026)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 // Port of distributeFurigana, distributeFuriganaInflected and their helpers from Yomitan's ext/js/language/ja/japanese.js
 // (GPL-3.0, github.com/yomidevs/yomitan @ 93f66dd291bf3ed82a8841ed3cc8bc12c7141f0b).
 
