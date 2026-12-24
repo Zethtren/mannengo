@@ -129,4 +129,23 @@ describe('mine', () => {
     expect(d.enrich).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('reports a card as finished only once nothing more will be added to it', async () => {
+    let answer!: (r: null) => void;
+    const finished = vi.fn(async () => {});
+    const d = mk({}, { finished, enrich: () => new Promise((r) => { answer = r; }) });
+    await mine(req(), d); await tick();
+    expect(finished).not.toHaveBeenCalled(); // the AI is still writing
+    answer(null); await tick();
+    expect(finished).toHaveBeenCalledTimes(1);
+  });
+  it('reports a card as finished after late context, and when the AI fails', async () => {
+    const finished = vi.fn(async () => {});
+    const d = mk({}, { finished, enrich: async () => { throw new Error('offline'); } });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await mine(req({ contextComplete: false }), d); await tick();
+    expect(finished).not.toHaveBeenCalled();
+    await lateContext(42, [], req(), d);
+    expect(finished).toHaveBeenCalledTimes(1);
+  });
 });

@@ -11,6 +11,8 @@ import { injectYoutubeMainWorld } from '../sites/youtube';
 import { CueStore } from '../subtitles/cueStore';
 import { mountRoot, type Mounted } from './mount';
 import { Overlay } from './overlay';
+import { reserveCss } from './dock';
+import { iphoneApp } from '../shared/iphoneApp';
 import { Popup, type PopupHandlers } from './popup';
 import { watchPointerLeave } from './leaveWatcher';
 import { Scanner } from './scanner';
@@ -115,6 +117,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
   let recorderGen = 0; // bumps on drop so an in-flight create() for the old video is discarded
   const ensureRecorder = (video: HTMLVideoElement) => {
     if (!adapter.capturesMedia || recorder || recorderPending) return;
+    if (iphoneApp()) return; // iOS gives Web Audio only silence for streamed video (WebKit bug 180696)
     recorderPending = true;
     const gen = recorderGen;
     AudioRecorder.create(video).then(
@@ -272,6 +275,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     const handlers: PopupHandlers = {
       onAdd: (entry, matchedText, result) => mineEntry(entry, matchedText, h.cue, result),
       existingCount: (word) => send('anki.countExisting', { word }),
+      ...(iphoneApp() && { addedLabel: settings.sendCards === 'now' ? '✓ Sending…' : '✓ Waiting to send' }),
     };
     s.popup.open(h.results, h.rect, handlers);
     if (settings.resumeOnLeave && s.popup.isOpen() && !stopLeaveWatch) {
@@ -285,10 +289,18 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
 
   // --- session lifecycle -------------------------------------------------------------------
 
+  /** Where lookups show. The host also says how much room they need, for the iPhone app's Fill to leave free. */
+  const place = (host: HTMLElement, popup: Popup) => {
+    popup.setPlacement(settings.popupPlacement);
+    host.dataset.panel = settings.popupPlacement;
+    host.dataset.panelSize = reserveCss(settings.popupPlacement);
+  };
+
   const openSession = (video: HTMLVideoElement) => {
     const mounted = mountRoot(video);
     const overlay = new Overlay(mounted.root, settings);
     const popup = new Popup(mounted.root);
+    place(mounted.host, popup);
     const scanner = new Scanner(overlay, { modifier: settings.scanModifier, onHit: (h) => { onHit(h); } });
     popup.onClose = (click) => {
       stopLeaveWatch?.(); stopLeaveWatch = null;
@@ -410,6 +422,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       settings = s;
       session?.overlay.applySettings(s);
       session?.scanner.setModifier(s.scanModifier);
+      if (session) place(session.mounted.host, session.popup);
     }));
     const video = await waitForVideo();
     if (!video || disposed) return;

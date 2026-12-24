@@ -1,7 +1,10 @@
 import browser from 'webextension-polyfill';
+import { anki } from '../anki/client';
+import { MODEL_NAME } from '../anki/model';
 import { ADAPTERS } from '../ai/adapters';
 import { loadSettings, saveSettings, type Settings } from '../shared/settings';
 import { clearSaved, savedSummary, type SavedSummary } from '../jimaku/cache';
+import { iphoneApp } from '../shared/iphoneApp';
 import { send } from '../shared/messaging';
 import { exportBackup, importBackup } from '../shared/backup';
 import type { AiConfig, AiProviderId } from '../shared/types';
@@ -46,7 +49,13 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   const fixText = el('span', { class: 'fix' });
   pill.append(fixText);
   const deck = el('select', { id: 'anki-deck' });
-  const refresh = el('button', { id: 'anki-refresh', type: 'button' }, 'Refresh');
+  const onPhone = iphoneApp() !== null;
+  const refresh = el('button', { id: 'anki-refresh', type: 'button' }, onPhone ? 'Get decks from AnkiMobile' : 'Refresh');
+  const showDecks = (decks: string[]) => {
+    deck.replaceChildren(el('option', { value: '' }, 'Choose a deck…'));
+    for (const d of decks) deck.append(el('option', { value: d }, d));
+    deck.value = savedDeck && decks.includes(savedDeck) ? savedDeck : '';
+  };
   async function refreshAnki() {
     pill.className = 'pill'; pill.firstChild!.textContent = 'Checking…'; fixText.textContent = '';
     try {
@@ -54,9 +63,7 @@ export async function initOptions(root: HTMLElement): Promise<void> {
       if (st.ok) {
         pill.className = 'pill ok'; pill.firstChild!.textContent = 'Connected';
         const decks = await send('anki.decks', {});
-        deck.replaceChildren(el('option', { value: '' }, 'Choose a deck…'));
-        for (const d of decks) deck.append(el('option', { value: d }, d));
-        deck.value = savedDeck && decks.includes(savedDeck) ? savedDeck : '';
+        showDecks(decks);
         return;
       }
       pill.className = 'pill bad'; pill.firstChild!.textContent = st.error ?? 'Not connected';
@@ -68,11 +75,37 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   }
   let savedDeck = s.deck;
   onChange(deck, () => { if (deck.value) { savedDeck = deck.value; void saveSettings({ deck: deck.value }); } });
-  refresh.addEventListener('click', () => void refreshAnki());
-  // AnkiConnect must list this exact origin in webCorsOriginList.
-  const origin = el('code', { id: 'ext-origin', class: 'origin' }, location.origin);
-  section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh,
-    el('div', { class: 'row' }, el('span', {}, 'Extension origin (add to AnkiConnect webCorsOriginList)'), origin));
+
+  // The iPhone app answers these itself: AnkiMobile only talks to other apps, not to web pages.
+  const ask = <T>(action: string) => anki<T>('', action);
+  const cardType = el('button', { id: 'anki-card-type', type: 'button' }, 'Add the card type to AnkiMobile');
+  cardType.hidden = true;
+  const showPhone = (ok: boolean, title: string, fix = '') => {
+    pill.className = ok ? 'pill ok' : 'pill bad'; pill.firstChild!.textContent = title; fixText.textContent = fix && ` ${fix}`;
+  };
+  async function refreshPhone() {
+    try {
+      showDecks(await ask<string[]>('deckNames'));
+      cardType.hidden = (await ask<string[]>('modelNames')).includes(MODEL_NAME);
+      if (cardType.hidden) showPhone(true, 'Ready');
+      else showPhone(false, 'Card type missing', 'Add it below and import it in AnkiMobile.');
+    } catch (e) { showPhone(false, msg(e)); }
+  }
+  /** Both switch to another app; the answer comes once the user is back. */
+  const viaAnkiMobile = (action: string) => ask(action).then(refreshPhone, (e) => showPhone(false, msg(e)));
+  cardType.addEventListener('click', () => void ask<boolean>('installCardType').then(
+    (handedOver) => { if (handedOver) return viaAnkiMobile('getDecks'); }, (e) => showPhone(false, msg(e))));
+  refresh.addEventListener('click', () => void (onPhone ? viaAnkiMobile('getDecks') : refreshAnki()));
+  const sendCards = el('select', { id: 'send-cards' },
+    el('option', { value: 'stack' }, 'Stack up until I tap Send'), el('option', { value: 'now' }, 'Right after adding each one'));
+  sendCards.value = s.sendCards;
+  onChange(sendCards, () => void saveSettings({ sendCards: sendCards.value as Settings['sendCards'] }));
+  // AnkiConnect must list this exact origin in webCorsOriginList. The iPhone app sends to AnkiMobile instead.
+  const setup = iphoneApp()
+    ? el('div', {}, cardType, row('Send cards', sendCards))
+    : el('div', { class: 'row' }, el('span', {}, 'Extension origin (add to AnkiConnect webCorsOriginList)'),
+      el('code', { id: 'ext-origin', class: 'origin' }, location.origin));
+  section('Anki', el('div', { class: 'row' }, pill), row('Deck', deck), refresh, setup);
 
   // 2. Subtitles
   const jimaku = input('jimaku-key', 'password', s.jimakuKey);
@@ -111,7 +144,12 @@ export async function initOptions(root: HTMLElement): Promise<void> {
   leave.checked = s.resumeOnLeave;
   onChange(pause, () => void saveSettings({ pauseOnLookup: pause.checked }));
   onChange(leave, () => void saveSettings({ resumeOnLeave: leave.checked }));
-  section('Lookup', row('Hover lookup', mod), row('Pause video on lookup', pause), row('Resume when the mouse leaves the subtitles', leave));
+  const placement = el('select', { id: 'popup-placement' },
+    el('option', { value: 'auto' }, 'Automatic (fits the screen)'), el('option', { value: 'floating' }, 'Floating (next to the word)'), el('option', { value: 'left' }, 'Panel on the left'),
+    el('option', { value: 'right' }, 'Panel on the right'), el('option', { value: 'bottom' }, 'Panel below the video'));
+  placement.value = s.popupPlacement;
+  onChange(placement, () => void saveSettings({ popupPlacement: placement.value as Settings['popupPlacement'] }));
+  section('Lookup', row('Hover lookup', mod), row('Show definitions in', placement), row('Pause video on lookup', pause), row('Resume when the mouse leaves the subtitles', leave));
 
   // 4. AI
   let ai: AiConfig | null = s.ai;
@@ -214,7 +252,7 @@ export async function initOptions(root: HTMLElement): Promise<void> {
       'Safari → Settings → Extensions → Mannengo → Edit Websites… → set "Other Websites" to Allow ',
       '(or choose "Always Allow on Every Website" when Safari asks), then reload the video page.'));
   }
-  await refreshAnki();
+  await (onPhone ? refreshPhone() : refreshAnki());
 }
 
 const app = typeof document !== 'undefined' ? document.getElementById('app') : null;

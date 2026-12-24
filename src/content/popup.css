@@ -4,12 +4,13 @@
 /* --- Subtitle overlay --- */
 .km-overlay {
   position: absolute; left: 50%; bottom: var(--km-sub-bottom, 10%);
-  transform: translateX(-50%); max-width: 90%;
+  transform: translateX(-50%); width: max-content; max-width: 90%; /* without max-content, half the video's width is the limit */
   pointer-events: auto; user-select: text; -webkit-user-select: text; cursor: text;
   padding: 0.15em 0.5em; border-radius: 8px;
   background: color-mix(in srgb, var(--ctp-crust) 80%, transparent);
   color: var(--ctp-text);
-  font: 500 var(--km-sub-size, 32px)/1.35 "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+  /* The limit is for upright phones, where two full-size lines would cover half the video. */
+  font: 500 min(var(--km-sub-size, 32px), 6vw)/1.35 "Hiragino Sans", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
   text-align: center; white-space: pre-line;
   text-shadow: 0 1px 2px var(--ctp-crust);
 }
@@ -36,6 +37,8 @@
   font: 14px/1.45 -apple-system, "Hiragino Sans", system-ui, sans-serif;
   user-select: text; -webkit-user-select: text; cursor: auto;
 }
+/* Docked beside or below the video: always the same size, however long the definitions are. */
+.km-popup.km-docked { max-height: none; border-radius: 0; box-shadow: none; }
 .km-entry + .km-entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ctp-surface0); }
 
 .km-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

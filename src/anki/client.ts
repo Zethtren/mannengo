@@ -1,3 +1,4 @@
+import { iphoneApp } from '../shared/iphoneApp';
 import { UserFacingError } from '../shared/types';
 import { MODEL_DEF, MODEL_NAME } from './model';
 
@@ -8,6 +9,12 @@ export const CORS_FIX =
   'Open Anki → Tools → Add-ons → AnkiConnect → Config, add `"*"` (or this extension\'s origin) to `webCorsOriginList`, restart Anki. Install AnkiConnect with code 2055492159 if missing.';
 
 export async function anki<T>(url: string, action: string, params?: object): Promise<T> {
+  const app = iphoneApp();
+  if (app) { // it answers AnkiConnect's messages itself, for AnkiMobile
+    const reply = (await app.sendNativeMessage('com.zeth.mannengo', { action, version: 6, params })) as { result: T; error: string | null };
+    if (reply.error) throw new UserFacingError(reply.error);
+    return reply.result;
+  }
   let res: Response;
   try {
     res = await fetch(url, {

@@ -81,6 +81,7 @@ export function mountRoot(video: HTMLVideoElement): Mounted {
   window.addEventListener('resize', onViewport, { passive: true });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onViewport) : null;
   ro?.observe(video);
+  video.addEventListener('timeupdate', onViewport); // pages also move the player without any resize
 
   reparent();
 
@@ -93,6 +94,7 @@ export function mountRoot(video: HTMLVideoElement): Mounted {
       window.removeEventListener('scroll', onViewport, { capture: true });
       window.removeEventListener('resize', onViewport);
       ro?.disconnect();
+      video.removeEventListener('timeupdate', onViewport);
       host.remove();
     },
   };

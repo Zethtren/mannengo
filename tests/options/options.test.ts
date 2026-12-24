@@ -71,6 +71,13 @@ describe('options page', () => {
     expect(saveSettings).toHaveBeenLastCalledWith({ furigana: 'all' });
   });
 
+  it('saves the lookup panel position', async () => {
+    const root = await mount();
+    const sel = root.querySelector<HTMLSelectElement>('#popup-placement')!;
+    change(sel, 'right');
+    expect(saveSettings).toHaveBeenLastCalledWith({ popupPlacement: 'right' });
+  });
+
   it('AI off saves ai null', async () => {
     current.ai = { provider: 'openai', baseUrl: 'u', apiKey: 'k', model: 'm' };
     const root = await mount();
@@ -157,5 +164,55 @@ describe('options page: backup', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(saveSettings).not.toHaveBeenCalled();
     expect((root.querySelector('#backup-result') as HTMLElement).textContent).toMatch(/not a Mannengo settings file/);
+  });
+
+  it('shows the AnkiConnect address on the Mac, but not in the iPhone app, which talks to AnkiMobile', async () => {
+    expect((await mount()).querySelector('#ext-origin')).not.toBeNull();
+    vi.stubGlobal('browser', { runtime: { getManifest: () => ({ permissions: ['nativeMessaging'] }) } });
+    try {
+      const root = await mount();
+      expect(root.querySelector('#ext-origin')).toBeNull();
+      expect(root.textContent).toContain('Get decks');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('in the iPhone app, gets the decks from AnkiMobile and offers the card type while it is missing', async () => {
+    let decks: string[] = [], types: string[] = [], imported = '', handedOver = false;
+    const native = vi.fn(async (_app: string, m: { action: string }) => {
+      if (m.action === 'getDecks') { decks = ['Mining']; types = [imported]; return { result: null, error: null }; }
+      if (m.action === 'installCardType') { imported = 'Mannengo'; return { result: handedOver, error: null }; }
+      if (m.action === 'modelNames') return { result: types, error: null };
+      return decks.length ? { result: decks, error: null } : { result: null, error: 'No decks yet.' };
+    });
+    vi.stubGlobal('browser', { runtime: { getManifest: () => ({ permissions: ['nativeMessaging'] }), sendNativeMessage: native } });
+    try {
+      const root = await mount();
+      const pill = root.querySelector('#anki-status')!, install = root.querySelector<HTMLButtonElement>('#anki-card-type')!;
+      const get = root.querySelector<HTMLButtonElement>('#anki-refresh')!;
+      expect(pill.textContent).toContain('No decks yet.');
+      expect(install.hidden).toBe(true); // unknown until AnkiMobile has answered once
+      get.click(); await flush(); await flush();
+      expect([...root.querySelectorAll('#anki-deck option')].map((o) => o.textContent)).toContain('Mining');
+      expect(pill.className).toContain('bad');
+      expect(install.hidden).toBe(false);
+      install.click(); await flush(); await flush(); // the share sheet was closed again
+      expect(install.hidden).toBe(false);
+      handedOver = true;
+      install.click(); await flush(); await flush(); // back from AnkiMobile: checks by itself
+      expect(install.hidden).toBe(true);
+      expect(pill.textContent).toBe('Ready');
+      expect(send).not.toHaveBeenCalledWith('anki.status', expect.anything());
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('lets the iPhone app stack cards or send each one; the Mac has no such choice', async () => {
+    expect((await mount()).querySelector('#send-cards')).toBeNull();
+    vi.stubGlobal('browser', { runtime: { getManifest: () => ({ permissions: ['nativeMessaging'] }), sendNativeMessage: async () => ({ result: [], error: null }) } });
+    try {
+      const choice = (await mount()).querySelector<HTMLSelectElement>('#send-cards')!;
+      expect(choice.value).toBe('stack');
+      change(choice, 'now');
+      expect(saveSettings).toHaveBeenLastCalledWith({ sendCards: 'now' });
+    } finally { vi.unstubAllGlobals(); }
   });
 });

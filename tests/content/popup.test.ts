@@ -197,4 +197,12 @@ describe('Popup', () => {
       expect(open(entry({ headword: '暴徒', reading: 'ぼうと', freq: 21617 }), '暴徒').querySelector('.km-tag-kana')).toBeNull();
     });
   });
+
+  it('says what happened to the card when it is not in Anki yet', async () => {
+    const { root, popup } = setup();
+    popup.open([result(entry())], anchor, handlers({ addedLabel: '✓ Waiting to send' }));
+    root.querySelector<HTMLButtonElement>('.km-add')!.click();
+    await flush();
+    expect(root.querySelector('.km-add')!.textContent).toBe('✓ Waiting to send');
+  });
 });

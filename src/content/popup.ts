@@ -7,6 +7,7 @@
 // (GPL-3.0, github.com/yomidevs/yomitan: ext/js/display/display-generator.js). The pitch graph is
 // adapted from ext/js/display/pronunciation-generator.js#createPronunciationGraph and
 // ext/js/language/ja/japanese.js (isMoraPitchHigh, getKanaMorae, getPitchCategory).
+import { dock, type Placement } from './dock';
 import { send } from '../shared/messaging';
 import { UserFacingError, type DictEntry, type LookupResult } from '../shared/types';
 import { distributeFurigana, isKana, toHira } from './furigana';
@@ -40,6 +41,8 @@ export interface PopupHandlers {
   /** `result` is the LookupResult the entry came from (its other entries go to the AI too). */
   onAdd(entry: DictEntry, matchedText: string, result?: LookupResult): Promise<void>;
   existingCount(word: string): Promise<number>;
+  /** What the button says afterwards, when adding doesn't put the card in Anki yet. */
+  addedLabel?: string;
 }
 
 const GAP = 6;
@@ -141,7 +144,11 @@ export class Popup {
    */
   onClose: ((outsideClick?: MouseEvent) => void) | null = null;
 
+  private placement: Placement = 'floating';
+
   constructor(private readonly root: ShadowRoot) {}
+
+  setPlacement(placement: Placement): void { this.placement = placement; }
 
   isOpen(): boolean { return this.element !== null; }
 
@@ -166,9 +173,11 @@ export class Popup {
     this.mark = el('div', 'km-mark');
     this.root.appendChild(this.mark);
     this.root.appendChild(popup);
+    this.root.host.toggleAttribute('data-lookup', true); // the iPhone app reads this
     this.placeMark(this.mark, anchor);
     this.position(popup, anchor);
     document.addEventListener('keydown', this.onKeyDown, true);
+    if (this.placement === 'auto') window.addEventListener('resize', this.onResize);
     document.addEventListener('mousedown', this.onDocMouseDown, true);
     this.root.addEventListener('mousedown', this.onRootMouseDown as EventListener);
   }
@@ -184,13 +193,18 @@ export class Popup {
     this.generation++;
     this.element.remove();
     this.element = null;
+    this.root.host.toggleAttribute('data-lookup', false);
     this.mark?.remove();
     this.mark = null;
     document.removeEventListener('keydown', this.onKeyDown, true);
+    window.removeEventListener('resize', this.onResize);
     document.removeEventListener('mousedown', this.onDocMouseDown, true);
     this.root.removeEventListener('mousedown', this.onRootMouseDown as EventListener);
     return true;
   }
+
+  /** The phone was turned: the place and the marked word no longer fit. */
+  private readonly onResize = () => this.close();
 
   private readonly onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') this.close(); };
 
@@ -216,6 +230,13 @@ export class Popup {
 
   private position(popup: HTMLElement, anchor: DOMRect): void {
     const bounds = this.root.host.getBoundingClientRect();
+    const docked = dock(this.placement, bounds, { width: window.innerWidth, height: window.innerHeight },
+      this.root.querySelector('.km-overlay')?.getBoundingClientRect().top);
+    if (docked) {
+      popup.classList.add('km-docked');
+      for (const side of ['left', 'top', 'width', 'height'] as const) popup.style[side] = `${docked[side]}px`;
+      return;
+    }
     const box = popup.getBoundingClientRect();
     const w = box.width, h = box.height;
     const maxX = Math.max(0, bounds.width - w);
@@ -330,7 +351,7 @@ export class Popup {
       try {
         await handlers.onAdd(entry, result.matchedText, result);
         add.className = 'km-add km-add-done';
-        add.textContent = '✓ Added';
+        add.textContent = handlers.addedLabel ?? '✓ Added';
       } catch (e) {
         add.disabled = false;
         add.className = 'km-add km-add-error';

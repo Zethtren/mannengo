@@ -8,6 +8,7 @@ import { fetchShardLoader } from '../dictionary/shardLoader';
 import { braveProvider } from '../imagesearch/brave';
 import { cachedCues } from '../jimaku/cache';
 import { fetchJimakuCues, listEntries, searchJimaku } from '../jimaku/client';
+import { iphoneApp } from '../shared/iphoneApp';
 import { handle } from '../shared/messaging';
 import { loadSettings } from '../shared/settings';
 import { crunchyrollKey } from '../popup/crunchyrollState';
@@ -28,6 +29,7 @@ const deps: MineDeps = {
   buildMedia,
   enrich,
   searchImages: (key, q) => braveProvider.search(key, q),
+  finished: async () => { if (iphoneApp() && (await loadSettings()).sendCards === 'now') await anki('', 'sendCards'); },
 };
 
 void registerYoutubeHook((browser as unknown as { scripting?: Parameters<typeof registerYoutubeHook>[0] }).scripting);

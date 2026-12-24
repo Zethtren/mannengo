@@ -12,6 +12,8 @@ export interface MineDeps {
   buildMedia(req: MineRequest): { picture?: AnkiMedia[]; audio?: AnkiMedia[] };
   enrich(cfg: AiConfig, req: EnrichRequest): Promise<EnrichResult | null>;
   searchImages(apiKey: string, query: string): Promise<string[]>;
+  /** Called once per card, when nothing more will be added to it. */
+  finished?(): Promise<void>;
 }
 
 const esc = (s: string) =>
@@ -95,4 +97,5 @@ export async function enrichNote(noteId: number, req: MineRequest, deps: MineDep
   } catch (e) {
     console.warn('[mannengo] enrichment / image search failed', e);
   }
+  await deps.finished?.().catch((e) => console.warn('[mannengo] sending the card failed', e));
 }
