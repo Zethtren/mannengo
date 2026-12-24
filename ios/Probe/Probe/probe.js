@@ -43,6 +43,7 @@
   function unmark() {
     for (const el of marked) { el.removeAttribute(CHAIN); el.removeAttribute(TARGET); }
     marked = [];
+    delete document.querySelector('mannengo-root')?.dataset.roomBelow;
   }
   function mark(target) {
     unmark();
@@ -65,15 +66,22 @@
     const target = marked[0];
     if (!target) return;
     const { panel, panelSize } = document.querySelector('mannengo-root')?.dataset ?? {};
-    // Upright, the video goes to the top at its own shape, so its subtitles are on it and lookups fit below.
-    const upright = innerHeight > innerWidth && panel !== 'left' && panel !== 'right';
-    const shape = target.videoWidth ? target.videoHeight / target.videoWidth : 9 / 16; // an iframe doesn't say
+    // Upright, the video goes to the top at its own shape. Below it come the subtitles, lookups and the app's buttons.
+    const upright = innerHeight > innerWidth;
+    const root = document.querySelector('mannengo-root');
+    const points = (n) => Math.round(n * innerHeight / Math.max(screen.width, screen.height)); // pages can count in smaller pixels
+    // A player in a frame of its own gets the whole screen, and does all this inside that frame.
+    const stack = upright && target.localName !== 'iframe';
+    // The buttons (ProbeApp.swift) take 60 points and the home indicator 34.
+    if (root) { if (stack) root.dataset.roomBelow = points(94); else delete root.dataset.roomBelow; }
+    const shape = target.videoWidth ? target.videoHeight / target.videoWidth : 9 / 16;
     const set = (name, value) => (value ? target.style.setProperty(name, value) : target.style.removeProperty(name));
-    set('--mannengo-top', upright && 'env(safe-area-inset-top, 0px)');
-    set('--mannengo-height', upright && `min(${shape * 100}vw, 55vh)`);
+    set('--mannengo-top', stack && `${points(cutout)}px`);
+    set('--mannengo-height', stack && `min(${shape * 100}vw, 55vh)`);
     for (const side of SIDES) set(`--mannengo-${side}`, side === panel && !upright && panelSize);
   }
 
+  let cutout = 0; // height of the camera cutout in points, from the app: pages don't all learn it from CSS
   function fillWith(target, on) {
     if (on && target) { mark(target); makeRoom(); } else unmark();
     // The page around this frame has to stretch the frame itself.
@@ -94,7 +102,7 @@
   }
 
   globalThis.mannengoProbe = {
-    fill: (on) => fillWith(mainVideo(), on),
+    fill(on, top) { cutout = top; fillWith(mainVideo(), on); },
     togglePlay() { const v = mainVideo(); if (v?.paused) void v.play(); else v?.pause(); },
   };
 

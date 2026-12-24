@@ -265,13 +265,16 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     }
   };
 
+  const pauseForLookup = (video: HTMLVideoElement) => {
+    if (!settings.pauseOnLookup || video.paused) return;
+    video.pause();
+    pausedByUs = true;
+  };
+
   const onHit = (h: ScanHitEvent): PopupHandlers | null => {
     const s = session;
     if (!s) return null;
-    if (settings.pauseOnLookup && !s.video.paused) {
-      s.video.pause();
-      pausedByUs = true;
-    }
+    pauseForLookup(s.video);
     const handlers: PopupHandlers = {
       onAdd: (entry, matchedText, result) => mineEntry(entry, matchedText, h.cue, result),
       existingCount: (word) => send('anki.countExisting', { word }),
@@ -301,7 +304,12 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     const overlay = new Overlay(mounted.root, settings);
     const popup = new Popup(mounted.root);
     place(mounted.host, popup);
-    const scanner = new Scanner(overlay, { modifier: settings.scanModifier, onHit: (h) => { onHit(h); } });
+    const scanner = new Scanner(overlay, {
+      modifier: settings.scanModifier,
+      // The next line may have started while the dictionary was asked: show the tapped one again.
+      beforeHit: (cue) => { pauseForLookup(video); if (video.paused) overlay.bringBack(cue); },
+      onHit: (h) => { onHit(h); },
+    });
     popup.onClose = (click) => {
       stopLeaveWatch?.(); stopLeaveWatch = null;
       scanner.reset();
@@ -309,6 +317,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       // toggles playback itself, so resuming here would get undone. Just forget our pause.
       if (click && overPlayer(video, click)) pausedByUs = false;
       else resume();
+      render();
     };
 
     const render = () => {
@@ -325,7 +334,10 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
     // YouTube viewers with English captions keep them.
     const syncNative = () => { if (store.size) hideNative(); else showNative(); };
     const offStore = store.onChange(() => { render(); syncNative(); });
-    for (const ev of ['timeupdate', 'seeked', 'loadeddata']) video.addEventListener(ev, render);
+    // A paused video reports its time once more; the line that was looked up stays until the lookup closes.
+    const onTime = () => { if (!(video.paused && popup.isOpen())) render(); };
+    video.addEventListener('timeupdate', onTime);
+    for (const ev of ['seeked', 'loadeddata']) video.addEventListener(ev, render);
     // A play the user started themselves means closing the popup must not "resume" anything.
     const onPlay = () => { pausedByUs = false; };
     video.addEventListener('play', onPlay);
@@ -341,7 +353,7 @@ export function startSite(adapter: SiteAdapter, opts: StartOptions = {}): SiteCo
       attachment: adapter.attach(video, store),
       teardown: [
         offStore,
-        () => { for (const ev of ['timeupdate', 'seeked', 'loadeddata']) video.removeEventListener(ev, render); },
+        () => { video.removeEventListener('timeupdate', onTime); for (const ev of ['seeked', 'loadeddata']) video.removeEventListener(ev, render); },
         () => video.removeEventListener('play', onPlay),
         () => doc.removeEventListener('keydown', onGesture, true),
         () => doc.removeEventListener('pointerdown', onGesture, true),

@@ -119,6 +119,8 @@ const MODIFIER_PROP = { Shift: 'shiftKey', Alt: 'altKey', Control: 'ctrlKey', Me
 
 export interface ScannerOptions {
   modifier: Settings['scanModifier'];
+  /** Something was found, before its place on screen is measured. */
+  beforeHit?(cue: Cue): void;
   onHit(hit: { results: LookupResult[]; rect: DOMRect; cue: Cue }): void;
   caretFromPoint?: CaretFromPoint;
   /** Splits a line into words (default: the background's 'segment'); null/throw = scan from the caret. */
@@ -327,6 +329,7 @@ export class Scanner {
       return;
     }
     if (seq !== this.seq || !results.length) return; // stale, or nothing found: no popup at all
+    this.opts.beforeHit?.(cue);
     this.opts.onHit({ results, rect: rectFor(results), cue });
   }
 

@@ -15,6 +15,15 @@
   text-shadow: 0 1px 2px var(--ctp-crust);
 }
 .km-overlay[hidden] { display: none; }
+/* The iPhone app's full screen, upright: subtitles go below the video, on a panel that is always there. */
+:host([data-room-below])::before {
+  content: ''; position: absolute; top: 100%; left: 0; width: 100vw; height: 100vh; background: var(--ctp-base);
+}
+:host([data-room-below]) .km-overlay {
+  top: 100%; bottom: auto; width: 100%; max-width: none; box-sizing: border-box; border-radius: 0; background: none; text-shadow: none;
+  min-height: 3.6em; padding: 0.4em 0.5em; /* two lines, so the lookup below rarely changes size */
+  font-size: min(var(--km-sub-size, 32px), 7vw);
+}
 .km-overlay ruby { ruby-position: over; ruby-align: center; }
 .km-overlay rt { font-size: 0.45em; line-height: 1.1; font-weight: 500; color: var(--ctp-subtext0); user-select: none; -webkit-user-select: none; }
 .km-overlay ::selection { background: var(--ctp-mauve); color: var(--ctp-base); }

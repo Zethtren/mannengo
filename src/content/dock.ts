@@ -17,10 +17,17 @@ export function reserveCss(placement: Placement): string {
  * Where a docked lookup panel goes, relative to the video's top left corner. Free space beside the
  * video is used first; without any, side panels lie over the video's edge. Null = float at the word:
  * chosen, or no room below (a panel over the bottom would cover the subtitles).
+ * `room`: the iPhone app's full screen, upright, keeps everything below the video free for the subtitles, then
+ * the panel, then its own buttons (`bar`, in pixels).
  * 'auto' is below the video in an upright window, and in a wide one the top right corner, down to the subtitles.
  */
-export function dock(placement: Placement, video: Box, screen: { width: number; height: number }, subtitlesTop = video.top + video.height): Box | null {
+export function dock(placement: Placement, video: Box, screen: { width: number; height: number }, subtitlesTop = video.top + video.height,
+  room?: { subtitlesBottom: number; bar: number }): Box | null {
   if (placement === 'floating') return null;
+  if (room) {
+    const top = Math.max(video.height, room.subtitlesBottom - video.top);
+    return { left: 0 - video.left, top, width: screen.width, height: screen.height - video.top - top - room.bar };
+  }
   const slack = 1; // layouts land on fractions of a pixel
   const width = Math.min(SIDE.max, Math.max(SIDE.min, screen.width * SIDE.share));
   if (placement === 'auto') {

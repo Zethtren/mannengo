@@ -118,4 +118,34 @@ describe('automatic placement: follows how the phone is held', () => {
     window.dispatchEvent(new Event('resize'));
     expect(popup.isOpen()).toBe(false);
   });
+
+  describe('full screen upright in the iPhone app, which frees the space below the video', () => {
+    const video = box(0, 60, 400, 225);
+    it('fills what is left between the subtitles and the buttons', () => {
+      expect(dock('auto', video, upright, 285, { subtitlesBottom: 380, bar: 94 })).toEqual(box(0, 320, 400, 326));
+      expect(dock('right', video, upright, 285, { subtitlesBottom: 380, bar: 94 })).toEqual(box(0, 320, 400, 326));
+    });
+    it('starts below the video even without subtitles there, and leaves floating alone', () => {
+      expect(dock('auto', video, upright, 285, { subtitlesBottom: 0, bar: 94 })!.top).toBe(225);
+      expect(dock('floating', video, upright, 285, { subtitlesBottom: 380, bar: 94 })).toBeNull();
+    });
+    it('the popup takes the space from the host', () => {
+      document.body.innerHTML = '';
+      const host = document.createElement('div');
+      host.dataset.roomBelow = '94';
+      document.body.appendChild(host);
+      host.getBoundingClientRect = () => new DOMRect(0, 0, window.innerWidth, 200);
+      const root = host.attachShadow({ mode: 'open' });
+      const line = document.createElement('div');
+      line.className = 'km-overlay';
+      line.getBoundingClientRect = () => new DOMRect(0, 200, 300, 90);
+      root.appendChild(line);
+      const popup = new Popup(root);
+      popup.setPlacement('auto');
+      const entry: DictEntry = { id: 1, headword: '食べる', reading: 'たべる', common: true, pitch: [], senses: [{ pos: [], glosses: ['to eat'], misc: [] }], definitionsJa: [] };
+      popup.open([{ matchedText: '食べた', dictionaryForm: '食べる', reasons: [], entries: [entry] }], new DOMRect(100, 210, 40, 20), { onAdd: async () => {}, existingCount: async () => 0 });
+      const el = root.querySelector<HTMLElement>('.km-popup')!;
+      expect([el.style.top, el.style.height]).toEqual(['290px', `${window.innerHeight - 290 - 94}px`]);
+    });
+  });
 });

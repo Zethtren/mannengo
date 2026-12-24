@@ -3,8 +3,8 @@
 An early iPhone app: its own small browser that runs the real Mannengo extension over the video, because Safari on iPhone
 can't show it in full screen. Expect rough edges.
 
-**Works:** YouTube with Japanese subtitles, word lookup in full screen, sending cards to AnkiMobile.
-**Doesn't:** Crunchyroll (its player reports error KAT-6005). Cards have no sound, because iOS doesn't let us record streamed video.
+**Works:** YouTube with Japanese subtitles, Crunchyroll playback, word lookup in full screen, sending cards to AnkiMobile.
+**Doesn't:** Crunchyroll while the screen is mirrored, recorded or on AirPlay (error KAT-6005): its copy protection forbids that. Cards have no sound, because iOS doesn't let us record streamed video.
 
 ## Build
 

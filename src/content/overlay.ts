@@ -11,6 +11,7 @@ export class Overlay {
   private furigana: Settings['furigana'] = 'off';
   private segments: Segment[] = [];
   private fromFile: Map<string, string> = new Map();
+  private previous: { cue: Cue; segments: Segment[]; fromFile: Map<string, string> } | null = null;
 
   constructor(root: ShadowRoot, settings: Settings) {
     this.root = root;
@@ -32,10 +33,19 @@ export class Overlay {
   }
 
   show(cue: Cue | null): void {
+    if (this.cue && this.cue !== cue) this.previous = { cue: this.cue, segments: this.segments, fromFile: this.fromFile };
     this.cue = cue;
     this.segments = [];
     this.draw();
     this.element.hidden = !cue || !cue.text;
+  }
+
+  /** Show `cue` again if it was the line just before this one, with the furigana it had. */
+  bringBack(cue: Cue): void {
+    const old = this.previous;
+    if (cue === this.cue || old?.cue !== cue) return;
+    this.show(cue);
+    this.setSegments(cue, old.segments, old.fromFile);
   }
 
   /** The words of `cue`, once known, and readings its file gives elsewhere: shown when furigana is 'all'. */

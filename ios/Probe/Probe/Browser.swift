@@ -93,7 +93,7 @@ final class Browser: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     }
 
     var status: String {
-        if let loadError { return "Page failed: \(loadError)" }
+        if let loadError { return "Can't play: \(loadError)" }
         guard let r = report else { return "No video found yet" }
         if let error = r.error { return "Video error: \(error)" }
         let size = r.width > 0 ? "\(r.width)×\(r.height)" : "no picture"
@@ -116,12 +116,21 @@ final class Browser: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         guard on != filling else { return }
         filling = on
         showControls()
-        run("mannengoProbe.fill(\(on))")
+        // The camera cutout's height. It is at the top upright and at the sides when turned, always equally deep.
+        let insets = webView.window?.safeAreaInsets ?? .zero
+        run("mannengoProbe.fill(\(on), \(max(insets.top, insets.left, insets.right)))")
         if !on { turn(to: .portrait) }
     }
 
     /// For when the phone's rotation lock is on: turns the picture without turning the phone.
     func rotate() { turn(to: scene?.effectiveGeometry.interfaceOrientation.isPortrait == true ? .landscape : .portrait) }
+
+    /// iOS keeps what `rotate()` asked for, even after a restart, so follow the phone ourselves when it is turned.
+    /// With the rotation lock on, iOS doesn't report turns, and `rotate()` stays in charge.
+    func followPhone(starting: Bool = false) {
+        let phone = UIDevice.current.orientation
+        if phone.isLandscape { turn(to: .landscape) } else if phone == .portrait || starting { turn(to: .portrait) }
+    }
 
     private var scene: UIWindowScene? { UIApplication.shared.connectedScenes.first as? UIWindowScene }
     private func turn(to orientations: UIInterfaceOrientationMask) {
@@ -151,8 +160,14 @@ final class Browser: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         if message.name == "captions" { subtitles = message.body as? String; return }
         if message.name == "diagnose" {
             guard let text = message.body as? String else { return }
+            // "HDCP" as a number: the copy protection found a screen it doesn't trust.
+            if text.contains("1212433232") { loadError = "this video can't play while the screen is mirrored, recorded or on AirPlay. Stop that and reload." }
             if let i = notes.firstIndex(where: { $0.text == text }) { notes[i].count += 1 }
             else if notes.count < 80 { notes.append((text, 1)) }
+            #if DEBUG
+            // Can be fetched from a connected phone: `xcrun devicectl device copy from --domain-type appDataContainer`.
+            try? "\(webView.url?.host() ?? "")\n\(details)".write(to: .documentsDirectory.appending(path: "details.txt"), atomically: true, encoding: .utf8)
+            #endif
             return
         }
         guard let r = Report(message.body, host: message.frameInfo.securityOrigin.host) else { return }

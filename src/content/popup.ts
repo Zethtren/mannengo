@@ -230,8 +230,10 @@ export class Popup {
 
   private position(popup: HTMLElement, anchor: DOMRect): void {
     const bounds = this.root.host.getBoundingClientRect();
-    const docked = dock(this.placement, bounds, { width: window.innerWidth, height: window.innerHeight },
-      this.root.querySelector('.km-overlay')?.getBoundingClientRect().top);
+    const line = this.root.querySelector('.km-overlay')?.getBoundingClientRect();
+    const bar = (this.root.host as HTMLElement).dataset.roomBelow; // set by the iPhone app
+    const docked = dock(this.placement, bounds, { width: window.innerWidth, height: window.innerHeight }, line?.top,
+      bar === undefined ? undefined : { subtitlesBottom: line?.bottom ?? 0, bar: Number(bar) });
     if (docked) {
       popup.classList.add('km-docked');
       for (const side of ['left', 'top', 'width', 'height'] as const) popup.style[side] = `${docked[side]}px`;

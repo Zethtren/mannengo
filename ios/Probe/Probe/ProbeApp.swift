@@ -21,6 +21,8 @@ struct ContentView: View {
     @State private var browser = Browser()
     @State private var showingDetails = false
     @Environment(\.scenePhase) private var phase
+    @Environment(\.verticalSizeClass) private var height
+    private var upright: Bool { height == .regular }
     private var anki: AnkiMobile { browser.mannengo.anki }
 
     var body: some View {
@@ -28,11 +30,14 @@ struct ContentView: View {
             if !browser.filling { toolbar }
             WebView(browser: browser)
                 .ignoresSafeArea(edges: browser.filling ? .vertical : .bottom)
-                .overlay(alignment: .top) { if browser.filling && browser.showingControls { fillControls } }
+                .overlay(alignment: .top) { if browser.filling && !upright && browser.showingControls { fillControls } }
+                .overlay(alignment: .bottom) { if browser.filling && upright { uprightControls } }
         }
         .background { (browser.filling ? Color.black : Color(.systemBackground)).ignoresSafeArea() }
         .statusBarHidden(browser.filling)
         .persistentSystemOverlays(browser.filling ? .hidden : .automatic)
+        .onAppear { UIDevice.current.beginGeneratingDeviceOrientationNotifications(); browser.followPhone(starting: true) }
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in browser.followPhone() }
         .onOpenURL { anki.returned(with: $0) }
         .onChange(of: phase) { if phase == .active { anki.becameActive() } }
         .alert("Anki", isPresented: .init(get: { anki.message != nil }, set: { if !$0 { anki.message = nil } })) {} message: { Text(anki.message ?? "") }
@@ -97,6 +102,37 @@ struct ContentView: View {
             Spacer()
         }
         .padding(12)
+    }
+
+    /// Always there below the video, on the panel the extension draws. probe.js keeps this height free.
+    private var uprightControls: some View {
+        HStack {
+            barButton("Exit", "xmark") { browser.setFill(false) }
+            Spacer()
+            barButton("Play/Pause", "playpause.fill") { browser.togglePlay() }
+            Spacer()
+            barButton("Rotate", "rotate.right") { browser.rotate() }
+            Spacer()
+            Button("Send \(anki.queue.count) to Anki", systemImage: "rectangle.stack.badge.plus") { anki.sendQueue() }
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .disabled(anki.queue.isEmpty)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .frame(height: 60)
+    }
+
+    /// An icon whose whole square can be tapped, not just its lines.
+    private func barButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .frame(width: 56, height: 56)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     /// Dark behind white, so it reads over any picture.

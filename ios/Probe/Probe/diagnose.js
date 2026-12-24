@@ -47,11 +47,42 @@
       return result;
     };
   }
+  // Apple's older copy protection interface, which some players still use in Safari.
+  const oldKeys = window.WebKitMediaKeys?.prototype;
+  if (oldKeys?.createSession) {
+    const { createSession } = oldKeys;
+    oldKeys.createSession = function () {
+      const session = createSession.apply(this, arguments);
+      send(`Older copy protection: session ${session ? 'created' : 'refused'}`);
+      session?.addEventListener('webkitkeymessage', () => send('Older copy protection: asks for licence'));
+      session?.addEventListener('webkitkeyadded', () => send('Older copy protection: licence accepted'));
+      session?.addEventListener('webkitkeyerror', () => send(`Older copy protection: error ${session.error?.code} system ${session.error?.systemCode}`));
+      return session;
+    };
+  }
+  for (const type of ['encrypted', 'webkitneedkey']) {
+    document.addEventListener(type, (e) => send(`Video is protected (${type}${e.initDataType ? ` ${e.initDataType}` : ''})`), true);
+  }
+  // How the player feeds the video: a file or playlist address, or pieces it puts together itself.
+  document.addEventListener('loadstart', (e) => {
+    const v = e.target;
+    if (v instanceof HTMLVideoElement) send(`Video source: ${v.srcObject ? v.srcObject.constructor.name : /^blob:/.test(v.currentSrc) ? 'pieces (blob)' : v.currentSrc ? where(v.currentSrc) : 'none'}`);
+  }, true);
+  for (const name of ['MediaSource', 'ManagedMediaSource']) {
+    const real = window[name]?.prototype.addSourceBuffer;
+    if (!real) continue;
+    window[name].prototype.addSourceBuffer = function (type) {
+      try { const b = real.apply(this, arguments); send(`${name} ${type}: ok`); return b; }
+      catch (e) { send(`${name} ${type}: failed (${reason(e)})`); throw e; }
+    };
+  }
+
   document.addEventListener('error', (e) => {
     if (e.target instanceof HTMLMediaElement && e.target.error) send(`Video error ${e.target.error.code} ${e.target.error.message}`);
   }, true);
 
   if (window !== window.top) return;
+  send(`Seen by the site: ${navigator.platform}, touch ${navigator.maxTouchPoints}, screen ${screen.width}x${screen.height}, window ${innerWidth}x${innerHeight}, ${navigator.userAgent}`);
   const has = (name) => `${name}: ${name in window ? 'yes' : 'no'}`;
   send(['MediaSource', 'ManagedMediaSource', 'MediaKeys', 'WebKitMediaKeys'].map(has).join(', '));
   if (!askAccess) return;
